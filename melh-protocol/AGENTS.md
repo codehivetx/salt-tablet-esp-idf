@@ -48,6 +48,21 @@ The checked-in `.cpp`/`.hpp` files are comment-only placeholders. Configure succ
 - Match existing naming and directory structure; do not add generated build output to source control.
 - Do not commit changes unless explicitly asked.
 
+## Protocol review notes
+
+When reviewing or changing `doc/MELĦ-PROTOCOL.md`, keep these Modbus constraints in mind:
+
+- Modbus function codes with the high bit set, `0x80–0xFF`, are exception-response codes. Melħ should not define normal application functions as `0xF0`, `0xF1`, or reserve `0xF2–0xFF` unless the document explicitly declares Melħ non-conformant with standard Modbus. Prefer legal user-defined function-code ranges such as `0x41–0x48` or `0x64–0x6E`.
+- Modbus RTU is master/slave on serial links: only the master may initiate transactions; slaves respond. Melħ must define which side is the Modbus master and how every ACK, NACK, stream packet, open, close, and discovery message is initiated. If both endpoints need to initiate independently, either use polling/piggybacking or acknowledge that Melħ is a custom RS-485 protocol inspired by Modbus rather than interoperable Modbus.
+- Modbus RTU PDU size is at most 253 bytes and the RS-485 ADU is at most 256 bytes. Melħ must define exact F0/F1 PDU layouts, field widths, UUID representation, sequence-number width, endianness, UTF-8 string rules, and maximum payload sizes.
+- Modbus encodes multi-byte addresses and data big-endian. Melħ should state whether its ports, sequence numbers, integers, and UUID representation follow that convention.
+- Standard Modbus exception responses are `function + 0x80` plus a one-byte exception code. Melħ application errors in the F0 `err` field should be a separate namespace and should not replace Modbus protocol-level exception handling.
+- The reliability mechanism needs precise semantics: cumulative ACK vs selective ACK vs NACK lists, initial sequence number, sequence width, per-stream vs per-peer sequence numbering, duplicate suppression, ring-buffer size, overflow behavior, retransmission timeout, retry limits, and wraparound behavior.
+- Open/close and stream lifecycle need explicit state machines, including duplicate open/close handling, lost acknowledgement handling, port allocation ownership, close with outstanding unacked data, and whether either side or only the opener may close.
+- Discovery/broadcast needs care. Standard Modbus RTU broadcast address `0` must not receive responses. Discovery by broadcast would be non-conformant unless explicitly documented; unicast enumeration is safer.
+- UUIDs are identifiers, not authentication. Modbus has no built-in security, so Melħ should document its trust model and avoid implying that UUIDs provide security.
+- Because F0 control messages are described as unreliable, any reliability guarantee that depends on ACK/NACK/open/close messages requires timers, retries, and deterministic duplicate handling.
+
 ## Review guidance
 
 Before flagging an issue, check the relevant `CMakeLists.txt` for target/link wiring and confirm new files are actually added to a target. Prefer concrete build/CTest failures over style preferences.

@@ -1,6 +1,6 @@
 # MELĦ-PROTOCOL
 
-The Melħ protocol (Maltese: _salt_) is a reliable stream transport protocol built upon modbus.
+The Melħ protocol (Maltese: _salt_) is a reliable stream transport protocol built upon [modbus](https://modbus.org).
 It is intended for transit via a RS-485 physical layer.  The immediate application is smart terminals for the household.
 
 ## General Overview
