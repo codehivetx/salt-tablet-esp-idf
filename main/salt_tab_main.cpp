@@ -1,5 +1,5 @@
 #include "salt_tab_main.hpp"
-#include "lv_demos.h"
+#include "lvgl.h"
 #include "esp_log.h"
 #include "esp_lv_adapter.h"
 #include "salt_485.hpp"
@@ -19,7 +19,7 @@ extern "C" void my_clicky_event(lv_event_t *e)
         /*Get the first child of the button which is the label and change its text*/
         lv_obj_t * label = lv_obj_get_child(btn, 0);
 
-        salt_485_send("Clicked\r\n", -1);
+        salt_485_send("*", -1);
 
         if (cnt < 20) {
             cnt++;

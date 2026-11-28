@@ -28,66 +28,18 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-#include <sys/boardctl.h>
+// #include <nuttx/config.h>
+// #include <sys/boardctl.h>
 #include <unistd.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <time.h>
-#include <debug.h>
+// #include <debug.h>
 #include <poll.h>
 #include <spawn.h>
 #include <lvgl/lvgl.h>
-#include <port/lv_port.h>
-
-/* NSH Task requires posix_spawn() */
-
-#ifndef CONFIG_LIBC_EXECFUNCS
-#  error posix_spawn() should be enabled in the configuration
-#endif
-
-/* NSH Redirection requires Pipes */
-
-#ifndef CONFIG_DEV_PIPE_SIZE
-#  error FIFO and Named Pipe Drivers should be enabled in the configuration
-#endif
-
-/* NSH Output requires a Monospaced Font */
-
-#ifndef CONFIG_LV_FONT_UNSCII_16
-#  error LVGL Font UNSCII 16 should be enabled in the configuration
-#endif
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-/* Should we perform board-specific driver initialization?  There are two
- * ways that board initialization can occur:  1) automatically via
- * board_late_initialize() during bootupif CONFIG_BOARD_LATE_INITIALIZE
- * or 2).
- * via a call to boardctl() if the interface is enabled
- * (CONFIG_BOARDCTL=y).
- * If this task is running as an NSH built-in application, then that
- * initialization has probably already been performed otherwise we do it
- * here.
- */
-
-#undef NEED_BOARDINIT
-
-#if defined(CONFIG_BOARDCTL) && !defined(CONFIG_NSH_ARCHINIT)
-#  define NEED_BOARDINIT 1
-#endif
-
-/* How often to poll for output from NSH Shell (milliseconds) */
-
-#define TIMER_PERIOD_MS 100
-
-/* Read and Write Pipes for NSH stdin, stdout and stderr */
-
-#define READ_PIPE  0
-#define WRITE_PIPE 1
+// #include <port/lv_port.h>
 
 /****************************************************************************
  * Private Function Prototypes
