@@ -13,7 +13,8 @@ The initial usage scenario for Melħ is that the terminal (client) requests a co
 From there, the host allocates a stream.
 Then, the terminal can conduct an interactive session on that stream until it is closed.
 
-All strings UTF-8 or a subset.
+- All strings UTF-8 or a subset.
+- All integer values will be little endian
 
 ## Hosts
 
@@ -21,6 +22,80 @@ All strings UTF-8 or a subset.
   The initial implementation focusses on a single-drop (host to terminal) usage.
 
 - each node will have a persisted UUID which is used in some operations.
+
+## Packet
+
+Melħ packets start with
+
+00: `12 48 1F CA 01 00 00 00    ss ss ss ss cc cc cc cc`
+
+- this indicates verrsion 1.0.0.0 of the protocol
+- during experimentation, the minor (last bits) may change, systems will reject on any mismatch
+- ss is the size of the packet total (including header)
+- cc is the checksum (may be CRC-16 to start)
+
+10: `SS SS SS SS SS SS SS SS    SS SS SS SS SS SS SS SS`
+
+20: `TT TT TT TT TT TT TT TT    TT TT TT TT TT TT TT TT`
+
+- SS and TT are 128-bit (GUID) source and target addresses.
+- initially, all bits will be 0 except for the last byte that will be hard coded (assigned):  00 for host, CC for client.
+
+30: `00 tt 00 00 00 00 00 00    vv vv vv vv vv vv vv vv`
+
+- tt is the packet type (see below) and vv is an optional operand
+- 00s are padding, reserved for future use
+
+40: `ss ss ss ss AA AA AA AA    rr rr rr rr mm mm mm mm`
+
+- ss is the highest SENT sequence (0 means nothing sent)
+  `send-max`
+- AA is the highest ACKed sequence (0 means nothing acked)
+  `send-ack`
+- rr is the highest in-order RECEIVED sequence 
+  `recv-max`
+- mm is the highest out of order RECEIVED sequence
+ (if equal to rr, then nothing was received out of order)
+  `recv-ooo`
+
+50: `SS SS 00 00 00 00 00 00    DD DD 00 00 00 00 00 00`
+
+- source and dest port numbers
+
+60:  _data_
+
+- data starts here:  string payload for `o/O` or stream payload for `d`
+
+## Packet types
+
+- `d` stream data
+- `i` idle
+    - no message. just idle
+- `p` ping
+    - 'val' is a random value identifying the packet
+    - receiver sends back a `P` pong with the same val
+- `P` pong (ping-ack)
+    - 'val' is returned with a copy of the val from `p`
+- `a` ack
+    - 'val' is the sequence number of the other side, marking the packet as received
+    - TODO investigate using the header value to obviate the ack
+- `n` nack
+    - 'val' is the seq number of a packet that is expected or failed and should be retried
+- `c` close
+    - request close of port
+- `C` close-ack
+    - acknowlege close 
+    - val is 0
+    - on error: 'err' is code and 'str' is message
+- `o` open
+    - 'str' is service ID, such as `/app/salt`, see service ids
+    - `/app/*` is a request for a list (discovery)
+- `O` open-ack
+    - acknowledge open
+    - 'str' is copied
+    - from/to ports setup
+    - on error: ports are 0, and str is error msg
+
 
 ## Ports and Stream Addresses
 
@@ -127,42 +202,12 @@ These messages are not sent in the stream, but are unreliable control messages.
     - uuid
     - port
 - type (see below) - 1 byte char
-- crc32 
 - sequences
     - last "highest" sent sequence (mine)
     - last "highest" received sequence (yours)
 - int32 val
 - int32 err code - 0 on all-ok.  high bit: 1 for error (0x80000000) (rest is an error code). If high bit is 0, low bits are a bitfield of warnings.
 - string str (operand, 0 terminated - or 00 byte)
-
-### F0 types
-
-- `i` idle
-    - no message. just idle
-- `p` ping
-    - 'val' is a random value identifying the packet
-    - receiver sends back a `P` pong with the same val
-- `P` pong (ping-ack)
-    - 'val' is returned with a copy of the val from `p`
-- `a` ack
-    - 'val' is the sequence number of the other side, marking the packet as received
-    - TODO investigate using the header value to obviate the ack
-- `n` nack
-    - 'val' is the seq number of a packet that is expected or failed and should be retried
-- `c` close
-    - request close of port
-- `C` close-ack
-    - acknowlege close 
-    - val is 0
-    - on error: 'err' is code and 'str' is message
-- `o` open
-    - 'str' is service ID, such as `/app/salt`, see service ids
-    - `/app/*` is a request for a list (discovery)
-- `O` open-ack
-    - acknowledge open
-    - 'str' is copied
-    - from/to ports setup
-    - on error: ports are 0, and str is error msg
 
 
 ## History
