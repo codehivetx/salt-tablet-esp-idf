@@ -28,10 +28,10 @@ endforeach()
 target_link_libraries(melh_client
     PUBLIC
         melh::common
-        PkgConfig::LIBMODBUS
+        PkgConfig::LIBUSB
 )
 target_link_libraries(melh_server
     PUBLIC
         melh::common
-        PkgConfig::LIBMODBUS
+        PkgConfig::LIBUSB
 )

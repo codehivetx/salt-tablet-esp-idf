@@ -11,7 +11,7 @@ jobs:
       with:
         submodules: 'recursive'
     - name: dependencies
-      run: sudo apt-get -y install pkg-config cmake libmodbus-dev libgtest-dev
+      run: sudo apt-get -y install pkg-config cmake libusb-1.0-0-dev libgtest-dev
     - name: Build CMake
       uses: threeal/cmake-action@v2.1.0
       with:

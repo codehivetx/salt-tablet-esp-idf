@@ -1,15 +1,13 @@
 # MELĦ-PROTOCOL
 
-The Melħ protocol (Maltese: _salt_) is a reliable stream transport protocol built upon [modbus](https://modbus.org).
+The Melħ protocol (Maltese: _salt_) is a reliable stream transport protocol built upon [RS-485](https://en.wikipedia.org/wiki/RS-485).
 It is intended for transit via a RS-485 physical layer.  The immediate application is smart terminals for the household.
 
 ## General Overview
 
 RS-485 provides a physical layer.
-Modbus provides a request/response layer including CRC packet validation.
 
-As with RS-485 and Modbus, Melħ is designed to be a multidrop protocol.
-The initial implementation focusses on a single-drop (host to terminal) usage.
+TODO: In lieu of Modbus, we need to provide CRC packet validation.
 
 The initial usage scenario for Melħ is that the terminal (client) requests a connection to an application on the host (server).
 From there, the host allocates a stream.
@@ -17,21 +15,12 @@ Then, the terminal can conduct an interactive session on that stream until it is
 
 All strings UTF-8 or a subset.
 
-## Modbus integration
+## Hosts
 
-### Functions 
+- As with RS-485 and Modbus, Melħ could be a multidrop protocol.
+  The initial implementation focusses on a single-drop (host to terminal) usage.
 
-- Modbus FUNCTION `0xF0` is used for unreliable, single-packet communication, such as a ping or similar meta-negociation. 
-
-- Modbus FUNCTION `0xF1` is used for most additional stream data.
-- Functions 0xF2…0xFF are reserved for Melħ expansion
-- Functions below 0xF0 are not used and are available for application-specific use.
-
-### Registers
-
-- some register can be used to retrieve Melħ statistics such as error count, stream utilization, etc.
-
-- each node will have a persisted UUID which is used in some operations. however, the 1-byte host id will be used. So there may be a register that will map from host id to uuid.
+- each node will have a persisted UUID which is used in some operations.
 
 ## Ports and Stream Addresses
 
@@ -123,13 +112,13 @@ Note:
     resend nack for all missing between our-recv, their-send
 8. send ack(seq)
 
-## F0 messages
+## Control messages
 
-F0 messages have a header area and a variable length string.
+Control messages have a header area and a variable length string.
 
 These messages are not sent in the stream, but are unreliable control messages.
 
-### F0 fields
+### Control fields
 
 - from
     - uuid
@@ -138,6 +127,7 @@ These messages are not sent in the stream, but are unreliable control messages.
     - uuid
     - port
 - type (see below) - 1 byte char
+- crc32 
 - sequences
     - last "highest" sent sequence (mine)
     - last "highest" received sequence (yours)
@@ -174,6 +164,10 @@ These messages are not sent in the stream, but are unreliable control messages.
     - from/to ports setup
     - on error: ports are 0, and str is error msg
 
+
+## History
+
+An earlier conception of this protocol used [modbus](https://modbus.org) as the underlying protocol, however it was not well suited to this application.
 
 ## License
 

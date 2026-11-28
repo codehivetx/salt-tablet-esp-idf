@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 
 project(melh-protocol
     VERSION 0.1.0
-    DESCRIPTION "Modbus-based stream transit and application services"
+    DESCRIPTION "RS-4850-based stream transit and application services"
     LANGUAGES CXX
 )
 
@@ -15,9 +15,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(LIBMODBUS REQUIRED IMPORTED_TARGET libmodbus>=3.1.0)
+pkg_check_modules(LIBUSB REQUIRED IMPORTED_TARGET libusb-1.0>=1.0.0)
 
-message(STATUS "Found libmodbus ${LIBMODBUS_VERSION}")
+message(STATUS "Found libusb ${LIBUSB_VERSION}")
 
 include(CTest)
 
