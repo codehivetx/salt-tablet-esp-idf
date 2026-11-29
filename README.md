@@ -6,6 +6,9 @@ This is a Salt Tablet.
 
 It will be a hardware device that becomes a TTY.
 
+See [codehivetx/ernst](https://github.com/codehivetx/ernst) for a terminal server on the back end that can talk to this.
+
+
 Work in progress.
 
 - made for [ESP-IDF](https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials) v5.x
@@ -24,3 +27,5 @@ Apache-2.0, see [LICENSE](./LICENSE)
 
 Portions by Waveshare (same license)
 originally from <https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7.git>
+
+Other portions by Lup Yuen Lee, from <https://github.com/lupyuen/lvglterm> 

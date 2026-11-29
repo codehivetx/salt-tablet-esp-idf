@@ -3,6 +3,7 @@
 #include "esp_log.h"
 #include "esp_lv_adapter.h"
 #include "salt_485.hpp"
+#include "salt_term.hpp"
 
 static const char *TAG = "salt_tab";
 
@@ -38,27 +39,34 @@ extern "C" void uart_recv(const char *msg, int len) {
     }
 }
 
-/** setup the initial screen */
-void salt_tab_setup(void)
-{
-    // lv_obj_t *screen = lv_screen_active();
-    // lv_obj_set_style_bg_color(screen, lv_color_hex(0x003a57), 0);
-    // lv_obj_set_style_text_color(screen, lv_color_hex(0xffffff), 0);
+namespace salt {
+    /** setup the initial screen */
+    void salt_tab_setup(void)
+    {
+        // lv_obj_t *screen = lv_screen_active();
+        // lv_obj_set_style_bg_color(screen, lv_color_hex(0x003a57), 0);
+        // lv_obj_set_style_text_color(screen, lv_color_hex(0xffffff), 0);
 
-    lv_obj_t * btn = lv_button_create(lv_screen_active());     /*Add a button the current screen*/
-    lv_obj_set_pos(btn, 10, 10);                            /*Set its position*/
-    lv_obj_set_size(btn, 300, 50);                          /*Set its size*/
-    lv_obj_add_event_cb(btn, my_clicky_event, LV_EVENT_ALL, NULL);           /*Assign a callback to the button*/
-    lv_obj_t * label = lv_label_create(btn);          /*Add a label to the button*/
-    targForUpdate = label;
-    lv_label_set_text(label, "Button-click me");                     /*Set the labels text*/
-    lv_obj_center(label);
+        lv_obj_t *btn = lv_button_create(lv_screen_active());          /*Add a button the current screen*/
+        lv_obj_set_pos(btn, 10, 10);                                   /*Set its position*/
+        lv_obj_set_size(btn, 300, 50);                                 /*Set its size*/
+        lv_obj_add_event_cb(btn, my_clicky_event, LV_EVENT_ALL, NULL); /*Assign a callback to the button*/
+        lv_obj_t *label = lv_label_create(btn);                        /*Add a label to the button*/
+        targForUpdate = label;
+        lv_label_set_text(label, "Button-click me"); /*Set the labels text*/
+        lv_obj_center(label);
+    }
+
 }
 
+salt::term::SaltTerm t; 
+
 /** main entrypoint from main.c */
-void salt_tab_main(void)
+extern "C"  void salt_tab_main(void)
 {
-    salt_tab_setup();
+    t.create_widgets();
+    
+    // salt_tab_setup();
     salt_485_main(&uart_recv);
 }
 
