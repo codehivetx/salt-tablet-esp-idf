@@ -46,8 +46,8 @@ extern "C" void uart_recv(const char *msg, int len)
     {
         auto *txt = ::lv_strndup(msg, len);
         t.add_text(txt);
-        esp_lv_adapter_unlock();
         lv_free(txt);
+        esp_lv_adapter_unlock();
     }
 }
 
