@@ -31,7 +31,6 @@
 #include "salt_term.hpp"
 #include <string.h>
 
-
 // TODO: fix
 #define DEBUGASSERT(x)
 #define OK 0
@@ -40,6 +39,42 @@ namespace salt
 {
   namespace term
   {
+
+    /****************************************************************************
+     * Name: remove_escape_codes
+     *
+     * Description:
+     *   Remove ANSI Escape Codes from the string. Assumes that buf[len] is 0.
+     *
+     * Input Parameters:
+     *   buf - String to be processed
+     *   len - Length of string
+     *
+     * Returned Value:
+     *   None
+     *
+     ****************************************************************************/
+
+    static void remove_escape_codes(char *buf, int len)
+    {
+      int i;
+      int j;
+
+      for (i = 0; i < len; i++)
+      {
+        /* Escape Code looks like 0x1b 0x5b 0x4b */
+
+        if (buf[i] == 0x1b)
+        {
+          /* Remove 3 bytes */
+
+          for (j = i; j + 2 < len; j++)
+          {
+            buf[j] = buf[j + 3];
+          }
+        }
+      }
+    }
 
     SaltTerm::SaltTerm()
         : g_callback(nullptr),
@@ -183,60 +218,31 @@ namespace salt
 
     void SaltTerm::add_text(const char *buf)
     {
-      if(buf == nullptr)
+      if (buf == nullptr)
         return;
       if (g_output == nullptr)
         return;
-      lv_textarea_add_text(g_output, buf);
+      auto buf2 = lv_strndup(buf, 1024);
+      remove_escape_codes(buf2, lv_strlen(buf2));
+      lv_textarea_add_text(g_output, buf2);
+      lv_free(buf2);
     }
-
-    // /****************************************************************************
-    //  * Name: remove_escape_codes
-    //  *
-    //  * Description:
-    //  *   Remove ANSI Escape Codes from the string. Assumes that buf[len] is 0.
-    //  *
-    //  * Input Parameters:
-    //  *   buf - String to be processed
-    //  *   len - Length of string
-    //  *
-    //  * Returned Value:
-    //  *   None
-    //  *
-    //  ****************************************************************************/
-
-    // static void remove_escape_codes(char *buf, int len)
-    // {
-    //   int i;
-    //   int j;
-
-    //   for (i = 0; i < len; i++)
-    //   {
-    //     /* Escape Code looks like 0x1b 0x5b 0x4b */
-
-    //     if (buf[i] == 0x1b)
-    //     {
-    //       /* Remove 3 bytes */
-
-    //       for (j = i; j + 2 < len; j++)
-    //       {
-    //         buf[j] = buf[j + 3];
-    //       }
-    //     }
-    //   }
-    // }
 
     void SaltTerm::handle_output(const char *cmd, size_t len)
     {
-      if(g_callback != nullptr) {
+      if (g_callback != nullptr)
+      {
         (*g_callback)(cmd, len);
-      } else {
+      }
+      else
+      {
         add_text("No callback: ");
         add_text(cmd);
       }
     }
 
-    void SaltTerm::set_callback(term_recv_t cb) {
+    void SaltTerm::set_callback(term_recv_t cb)
+    {
       g_callback = cb;
     }
   }

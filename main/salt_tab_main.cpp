@@ -45,7 +45,7 @@ extern "C" void uart_recv(const char *msg, int len)
     if (esp_lv_adapter_lock(-1) == ESP_OK)
     {
         auto *txt = ::lv_strndup(msg, len);
-        if(txt !== nullptr) {
+        if(txt != nullptr) {
             t.add_text(txt);
             lv_free(txt);
         }
