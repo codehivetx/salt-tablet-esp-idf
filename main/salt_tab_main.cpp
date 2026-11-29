@@ -37,23 +37,23 @@ extern "C" void my_clicky_event(lv_event_t *e)
     }
 }
 
+/** 
+ * called when we receive data from the uart
+ */
 extern "C" void uart_recv(const char *msg, int len)
 {
-    // (void)len;
-    // if (targForUpdate != nullptr && esp_lv_adapter_lock(-1) == ESP_OK)
-    // {
-        // lv_label_set_text_fmt(targForUpdate, "Got: %s", msg);
-        // esp_lv_adapter_unlock();
-    // }
-    // msg[len] = 0; // safety first
-    auto *txt = ::lv_strndup(msg, len);
-    if (esp_lv_adapter_lock(-1) == ESP_OK) {
+    if (esp_lv_adapter_lock(-1) == ESP_OK)
+    {
+        auto *txt = ::lv_strndup(msg, len);
         t.add_text(txt);
         esp_lv_adapter_unlock();
+        lv_free(txt);
     }
-    lv_free(txt);
 }
 
+/**
+ * called when user sends something from the terminal
+ */
 extern "C" void term_send(const char *msg, int len)
 {
     salt_485_send(msg, len);
