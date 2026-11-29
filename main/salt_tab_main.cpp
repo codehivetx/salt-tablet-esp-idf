@@ -8,6 +8,8 @@
 static const char *TAG = "salt_tab";
 
 lv_obj_t *targForUpdate = nullptr;
+salt::term::SaltTerm t;
+
 
 /** callback for the label */
 extern "C" void my_clicky_event(lv_event_t *e)
@@ -37,12 +39,24 @@ extern "C" void my_clicky_event(lv_event_t *e)
 
 extern "C" void uart_recv(const char *msg, int len)
 {
-    (void)len;
-    if (targForUpdate != nullptr && esp_lv_adapter_lock(-1) == ESP_OK)
-    {
-        lv_label_set_text_fmt(targForUpdate, "Got: %s", msg);
+    // (void)len;
+    // if (targForUpdate != nullptr && esp_lv_adapter_lock(-1) == ESP_OK)
+    // {
+        // lv_label_set_text_fmt(targForUpdate, "Got: %s", msg);
+        // esp_lv_adapter_unlock();
+    // }
+    // msg[len] = 0; // safety first
+    auto *txt = ::lv_strndup(msg, len);
+    if (esp_lv_adapter_lock(-1) == ESP_OK) {
+        t.add_text(txt);
         esp_lv_adapter_unlock();
     }
+    lv_free(txt);
+}
+
+extern "C" void term_send(const char *msg, int len)
+{
+    salt_485_send(msg, len);
 }
 
 namespace salt
@@ -66,11 +80,10 @@ namespace salt
 
 }
 
-salt::term::SaltTerm t;
-
 /** main entrypoint from main.c */
 extern "C" void salt_tab_main(void)
 {
+    t.set_callback(&term_send);
     t.create_widgets();
 
     // salt_tab_setup();

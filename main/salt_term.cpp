@@ -42,6 +42,12 @@ namespace salt
   {
 
     SaltTerm::SaltTerm()
+        : g_callback(nullptr),
+          g_col(nullptr),
+          g_input(nullptr),
+          g_output(nullptr),
+          g_kb(nullptr),
+          g_terminal_style()
     {
     }
 
@@ -220,8 +226,16 @@ namespace salt
 
     void SaltTerm::handle_output(const char *cmd, size_t len)
     {
-      // TODO: ?????
+      if(g_callback != nullptr) {
+        (*g_callback)(cmd, len);
+      } else {
+        add_text("No callback: ");
+        add_text(cmd);
+      }
     }
 
+    void SaltTerm::set_callback(term_recv_t cb) {
+      g_callback = cb;
+    }
   }
 }

@@ -8,10 +8,14 @@ namespace salt
     namespace term
     {
 
+        typedef void (*term_recv_t)(const char * m, int len);
+
         class SaltTerm
         {
         public:
             SaltTerm();
+
+            void set_callback(term_recv_t cb);
 
             void add_text(const char *buf);
 
@@ -20,6 +24,8 @@ namespace salt
 
             int create_widgets();
         private:
+
+            term_recv_t g_callback;
 
             void handle_output(const char *cmd, size_t len);
 
