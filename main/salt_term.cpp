@@ -75,8 +75,6 @@ namespace salt
 
     void SaltTerm::input(lv_event_t *e)
     {
-      int ret;
-
       /* Decode the LVGL Event */
 
       const lv_event_code_t code = lv_event_get_code(e);
@@ -185,44 +183,48 @@ namespace salt
 
     void SaltTerm::add_text(const char *buf)
     {
+      if(buf == nullptr)
+        return;
+      if (g_output == nullptr)
+        return;
       lv_textarea_add_text(g_output, buf);
     }
 
-    /****************************************************************************
-     * Name: remove_escape_codes
-     *
-     * Description:
-     *   Remove ANSI Escape Codes from the string. Assumes that buf[len] is 0.
-     *
-     * Input Parameters:
-     *   buf - String to be processed
-     *   len - Length of string
-     *
-     * Returned Value:
-     *   None
-     *
-     ****************************************************************************/
+    // /****************************************************************************
+    //  * Name: remove_escape_codes
+    //  *
+    //  * Description:
+    //  *   Remove ANSI Escape Codes from the string. Assumes that buf[len] is 0.
+    //  *
+    //  * Input Parameters:
+    //  *   buf - String to be processed
+    //  *   len - Length of string
+    //  *
+    //  * Returned Value:
+    //  *   None
+    //  *
+    //  ****************************************************************************/
 
-    static void remove_escape_codes(char *buf, int len)
-    {
-      int i;
-      int j;
+    // static void remove_escape_codes(char *buf, int len)
+    // {
+    //   int i;
+    //   int j;
 
-      for (i = 0; i < len; i++)
-      {
-        /* Escape Code looks like 0x1b 0x5b 0x4b */
+    //   for (i = 0; i < len; i++)
+    //   {
+    //     /* Escape Code looks like 0x1b 0x5b 0x4b */
 
-        if (buf[i] == 0x1b)
-        {
-          /* Remove 3 bytes */
+    //     if (buf[i] == 0x1b)
+    //     {
+    //       /* Remove 3 bytes */
 
-          for (j = i; j + 2 < len; j++)
-          {
-            buf[j] = buf[j + 3];
-          }
-        }
-      }
-    }
+    //       for (j = i; j + 2 < len; j++)
+    //       {
+    //         buf[j] = buf[j + 3];
+    //       }
+    //     }
+    //   }
+    // }
 
     void SaltTerm::handle_output(const char *cmd, size_t len)
     {
