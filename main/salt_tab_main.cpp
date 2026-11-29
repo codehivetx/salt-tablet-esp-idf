@@ -13,33 +13,40 @@ lv_obj_t *targForUpdate = nullptr;
 extern "C" void my_clicky_event(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
-    lv_obj_t * btn = lv_event_get_target_obj(e);
-    if(code == LV_EVENT_CLICKED) {
+    lv_obj_t *btn = lv_event_get_target_obj(e);
+    if (code == LV_EVENT_CLICKED)
+    {
         ESP_LOGI(TAG, "Clicky on the label");
         static uint8_t cnt = 0;
         /*Get the first child of the button which is the label and change its text*/
-        lv_obj_t * label = lv_obj_get_child(btn, 0);
+        lv_obj_t *label = lv_obj_get_child(btn, 0);
 
         salt_485_send("*", -1);
 
-        if (cnt < 20) {
+        if (cnt < 20)
+        {
             cnt++;
             lv_label_set_text_fmt(label, "Button-click-me: %d", cnt);
-        } else {
+        }
+        else
+        {
             lv_label_set_text_fmt(label, "That's enough: %d", cnt);
         }
     }
 }
 
-extern "C" void uart_recv(const char *msg, int len) {
+extern "C" void uart_recv(const char *msg, int len)
+{
     (void)len;
-    if (targForUpdate != nullptr && esp_lv_adapter_lock(-1) == ESP_OK) {
+    if (targForUpdate != nullptr && esp_lv_adapter_lock(-1) == ESP_OK)
+    {
         lv_label_set_text_fmt(targForUpdate, "Got: %s", msg);
         esp_lv_adapter_unlock();
     }
 }
 
-namespace salt {
+namespace salt
+{
     /** setup the initial screen */
     void salt_tab_setup(void)
     {
@@ -59,14 +66,13 @@ namespace salt {
 
 }
 
-salt::term::SaltTerm t; 
+salt::term::SaltTerm t;
 
 /** main entrypoint from main.c */
-extern "C"  void salt_tab_main(void)
+extern "C" void salt_tab_main(void)
 {
     t.create_widgets();
-    
+
     // salt_tab_setup();
     salt_485_main(&uart_recv);
 }
-
