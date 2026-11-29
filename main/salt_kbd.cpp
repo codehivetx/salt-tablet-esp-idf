@@ -26,12 +26,74 @@
 #include "usb/hid_usage_keyboard.h"
 #include "usb/hid_usage_mouse.h"
 
-/* GPIO Pin number for quit from example logic */
-#define APP_QUIT_PIN                GPIO_NUM_0
+#include "salt_kbd.hpp"
 
-static const char *TAG = "example";
+namespace salt {
+namespace kbd {
 
-QueueHandle_t app_event_queue = NULL;
+static const char *TAG = "salt_kbd";
+
+// AbstractKeyboardDriver --------------------------------------------
+class EspKeyboardDriver;
+
+AbstractKeyboardDriver::~AbstractKeyboardDriver() {}
+
+AbstractKeyboardDriver &AbstractKeyboardDriver::getInstance() {
+    return new EspKeyboardDriver();
+}
+
+class EspKeyboardDriver : public AbstractKeyboardDriver {
+public:
+    virtual int start();
+    virtual int stop();
+    EspKeyboardDriver();
+    // called by the event task
+    void eventLoop();
+
+    // called by callbacks. public here just for simplified linkage.
+    void deviceCallback(hid_host_device_handle_t hid_device_handle,
+                              const hid_host_driver_event_t event);
+
+    void hid_host_device_event(hid_host_device_handle_t hid_device_handle,
+                               const hid_host_driver_event_t event,
+                               void *arg);
+                               
+    void hostInterface(hid_host_device_handle_t hid_device_handle,
+                                 const hid_host_interface_event_t event)
+
+    void usbLibTask();
+
+private:
+    QueueHandle_t app_event_queue = NULL;
+    bool g_running = true;
+    TaskHandle_t g_evtTask = nullptr;
+}
+
+extern "C"
+{
+    static void event_task(void *arg)
+    {
+        ((EspKeyboardDriver *)arg)->eventLoop();
+    }
+}
+
+void EspKeyboardDriver::eventLoop() {
+
+}
+
+int EspKeyboardDriver::start() {
+    ESP_LOGI(TAG, "Creating usb event loop task");
+    BaseType_t ret = xTaskCreate(event_task, "usb_evt_loop", 2048, (void*)this, 2, &g_evtTask);
+    if (ret != pdPASS) {
+        ESP_LOGE(TAG, "Failed to create usb event loop task");
+    }nullptr
+}
+
+int EspKeyboardDriver::stop() {
+    ESP_LOGI(TAG, "Requested loop to stop");
+    g_running = false;
+}
+
 
 /**
  * @brief APP event group
@@ -469,10 +531,16 @@ static void hid_host_generic_report_callback(const uint8_t *const data, const in
  * @param[in] event              HID Host interface event
  * @param[in] arg                Pointer to arguments, does not used
  */
-void hid_host_interface_callback(hid_host_device_handle_t hid_device_handle,
+extern "C" void hid_host_interface_callback(hid_host_device_handle_t hid_device_handle,
                                  const hid_host_interface_event_t event,
                                  void *arg)
 {
+    ((EspKeyboardDriver*)arg) -> hostInterface(hid_device_handle, event);
+
+}
+
+void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle,
+                                 const hid_host_interface_event_t event) {
     uint8_t data[64] = { 0 };
     size_t data_length = 0;
     hid_host_dev_params_t dev_params;
@@ -520,7 +588,7 @@ void hid_host_interface_callback(hid_host_device_handle_t hid_device_handle,
  * @param[in] event              HID Host Device event
  * @param[in] arg                Pointer to arguments, does not used
  */
-void hid_host_device_event(hid_host_device_handle_t hid_device_handle,
+void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_device_handle,
                            const hid_host_driver_event_t event,
                            void *arg)
 {
@@ -535,7 +603,7 @@ void hid_host_device_event(hid_host_device_handle_t hid_device_handle,
 
         const hid_host_device_config_t dev_config = {
             .callback = hid_host_interface_callback,
-            .callback_arg = NULL
+            .callback_arg = this
         };
 
         if (dev_params.proto != HID_PROTOCOL_NONE) {
@@ -560,15 +628,19 @@ void hid_host_device_event(hid_host_device_handle_t hid_device_handle,
  *
  * @param[in] arg  Not used
  */
-static void usb_lib_task(void *arg)
+extern "C" static void usb_lib_task(void *arg)
 {
+    ((EspKeyboardDriver*)arg) -> usbLibTask();
+}
+
+void EspKeyboardDriver::usbLibTask() {
     const usb_host_config_t host_config = {
         .skip_phy_setup = false,
         .intr_flags = ESP_INTR_FLAG_LOWMED,
     };
 
     ESP_ERROR_CHECK(usb_host_install(&host_config));
-    xTaskNotifyGive((TaskHandle_t)arg);
+    xTaskNotifyGive(g_evtTask); // notify the main event task
 
     while (true) {
         uint32_t event_flags;
@@ -595,7 +667,7 @@ static void usb_lib_task(void *arg)
  *
  * @param[in] arg Unused
  */
-static void gpio_isr_cb(void *arg)
+extern "C" static void gpio_isr_cb(void *arg)
 {
     BaseType_t xTaskWoken = pdFALSE;
     const app_event_queue_t evt_queue = {
@@ -618,12 +690,17 @@ static void gpio_isr_cb(void *arg)
  *
  * @param[in] hid_device_handle HID Device handle
  * @param[in] event             HID Device event
- * @param[in] arg               Not used
+ * @param[in] arg               EspKeyboardDriver
  */
-void hid_host_device_callback(hid_host_device_handle_t hid_device_handle,
+extern "C" void hid_host_device_callback(hid_host_device_handle_t hid_device_handle,
                               const hid_host_driver_event_t event,
                               void *arg)
 {
+    ((EspKeyboardDriver*)arg) ->deviceCallback(hid_device_handle, event);
+}
+
+EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handle,
+                              const hid_host_driver_event_t event) {
     app_event_queue_t evt_queue = {};
 
     evt_queue.event_group = APP_EVENT_HID_HOST;
@@ -637,23 +714,10 @@ void hid_host_device_callback(hid_host_device_handle_t hid_device_handle,
     }
 }
 
-extern "C" void app_main(void)
-{
+int EspKeyboardDriver::eventLoop() {
     BaseType_t task_created;
     app_event_queue_t evt_queue;
-    ESP_LOGI(TAG, "HID Host example");
-
-    // Init BOOT button: Pressing the button simulates app request to exit
-    // It will disconnect the USB device and uninstall the HID driver and USB Host Lib
-    const gpio_config_t input_pin = {
-        .pin_bit_mask = BIT64(APP_QUIT_PIN),
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .intr_type = GPIO_INTR_NEGEDGE,
-    };
-    ESP_ERROR_CHECK(gpio_config(&input_pin));
-    ESP_ERROR_CHECK(gpio_install_isr_service(ESP_INTR_FLAG_LOWMED));
-    ESP_ERROR_CHECK(gpio_isr_handler_add(APP_QUIT_PIN, gpio_isr_cb, NULL));
+    ESP_LOGI(TAG, "eventLoop");
 
     /*
     * Create usb_lib_task to:
@@ -663,7 +727,7 @@ extern "C" void app_main(void)
     task_created = xTaskCreatePinnedToCore(usb_lib_task,
                                            "usb_events",
                                            4096,
-                                           xTaskGetCurrentTaskHandle(),
+                                           this,
                                            2, NULL, 0);
     assert(task_created == pdTRUE);
 
@@ -681,7 +745,7 @@ extern "C" void app_main(void)
         .stack_size = 4096,
         .core_id = 0,
         .callback = hid_host_device_callback,
-        .callback_arg = NULL
+        .callback_arg = this
     };
 
     ESP_ERROR_CHECK(hid_host_install(&hid_host_driver_config));
@@ -691,22 +755,9 @@ extern "C" void app_main(void)
 
     ESP_LOGI(TAG, "Waiting for HID Device to be connected");
 
-    while (1) {
+    while (g_running) {
         // Wait queue
         if (xQueueReceive(app_event_queue, &evt_queue, portMAX_DELAY)) {
-            if (APP_EVENT == evt_queue.event_group) {
-                // User pressed button
-                usb_host_lib_info_t lib_info;
-                ESP_ERROR_CHECK(usb_host_lib_info(&lib_info));
-                if (lib_info.num_devices == 0) {
-                    // End while cycle
-                    break;
-                } else {
-                    ESP_LOGW(TAG, "To shutdown example, remove all USB devices and press button again.");
-                    // Keep polling
-                }
-            }
-
             if (APP_EVENT_HID_HOST ==  evt_queue.event_group) {
                 hid_host_device_event(evt_queue.hid_host_device.handle,
                                       evt_queue.hid_host_device.event,
@@ -715,9 +766,24 @@ extern "C" void app_main(void)
         }
     }
 
+    // shutdown warning
+    {
+        usb_host_lib_info_t lib_info;
+        ESP_ERROR_CHECK(usb_host_lib_info(&lib_info));
+        if (lib_info.num_devices != 0)
+        {
+            ESP_LOGW(TAG, "Shutting down with devices still plugged in.");
+            // Keep polling
+        }
+    }
+
+    // shutdown
     ESP_LOGI(TAG, "HID Driver uninstall");
     ESP_ERROR_CHECK(hid_host_uninstall());
     gpio_isr_handler_remove(APP_QUIT_PIN);
     xQueueReset(app_event_queue);
     vQueueDelete(app_event_queue);
+}
+
+}
 }
