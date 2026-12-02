@@ -1,4 +1,4 @@
-# Salt Tablet (Arduino)
+# Salt Tablet (ESP-IDF)
 
 [![ESP-IDF CI](https://github.com/codehivetx/salt-tablet-esp-idf/actions/workflows/esp-idf.yml/badge.svg)](https://github.com/codehivetx/salt-tablet-esp-idf/actions/workflows/esp-idf.yml)
 
