@@ -4,7 +4,7 @@
 
 This is a Salt Tablet.
 
-It will be a hardware device that becomes a TTY.
+It will be a hardware device that becomes a TTY, over RS485 link. 
 
 Work in progress.
 
