@@ -29,6 +29,9 @@
  ****************************************************************************/
 
 #include "salt_term.hpp"
+// for lock
+#include "esp_lv_adapter.h"
+
 #include <string.h>
 
 // TODO: fix
@@ -130,11 +133,15 @@ namespace salt
     }
 
     void SaltTerm::input(char c) {
+      // lock to serialize the text input
+      // TODO: instead, use an RTOS queue, <https://www.freertos.org/Documentation/02-Kernel/02-Kernel-features/02-Queues-mutexes-and-semaphores/01-Queues>
+      if (esp_lv_adapter_lock(-1) != ESP_OK) return;
       if(c == '\r') {
         handle_enter();
       } else {
         lv_textarea_add_char(g_input, c);
       }
+      esp_lv_adapter_unlock();
     }
 
     void SaltTerm::input(lv_event_t *e)
