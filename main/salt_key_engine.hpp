@@ -8,6 +8,16 @@ namespace kbd {
 
 namespace engine {
 
+/** additional keys */
+enum EFrameKey {
+    kEscape,
+    kLeftArrow,
+    kRightArrow,
+    kUpArrow,
+    kDownArrow
+};
+
+
 /**
  * A key engine takes in key events and  turns them into chars.
  * Simple, right?  Hahahahahahaha.
@@ -19,9 +29,14 @@ public:
      * @param adoptReceiver the char receiver to use
      */
     static KeyEngine *createInstance(Receiver<kchar> *adoptReceiver);
+    /** adopt a frame key receiver */
+    void adopt(Receiver<EFrameKey> *adoptReceiver) {
+        frameKeyDispatcher.adopt(adoptReceiver);
+    }
 protected:
     KeyEngine();
     Dispatcher<kchar> kcharDispatcher;
+    Dispatcher<EFrameKey> frameKeyDispatcher;
 };
 
 }

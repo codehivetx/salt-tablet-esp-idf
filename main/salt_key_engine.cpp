@@ -257,6 +257,17 @@ namespace salt
                 {
                     if (key_event_t::key_state::KEY_STATE_PRESSED == key_event.state)
                     {
+                        if(key_event.key_code == HID_KEY_UP) {
+                            return frameKeyDispatcher.dispatch(EFrameKey::kUpArrow);
+                        } else if(key_event.key_code == HID_KEY_DOWN) {
+                            return frameKeyDispatcher.dispatch(EFrameKey::kDownArrow);
+                        } else if(key_event.key_code == HID_KEY_LEFT) {
+                            return frameKeyDispatcher.dispatch(EFrameKey::kLeftArrow);
+                        } else if(key_event.key_code == HID_KEY_RIGHT) {
+                            return frameKeyDispatcher.dispatch(EFrameKey::kRightArrow);
+                        } else if(key_event.key_code == HID_KEY_ESC) {
+                            return frameKeyDispatcher.dispatch(EFrameKey::kEscape);
+                        }
                         unsigned char key_char = 0;
                         if (hid_keyboard_get_char(key_event.modifier,
                                                   key_event.key_code, &key_char))
