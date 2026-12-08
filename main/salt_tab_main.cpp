@@ -4,12 +4,14 @@
 #include "esp_lv_adapter.h"
 #include "salt_485.hpp"
 #include "salt_term.hpp"
+#include "salt_kbd.hpp"
 
 static const char *TAG = "salt_tab";
 
 // lv_obj_t *targForUpdate = nullptr;
 salt::term::SaltTerm t;
 
+salt::kbd::KeyboardDriver *kbd = nullptr;
 
 // /** callback for the label */
 // extern "C" void my_clicky_event(lv_event_t *e)
@@ -85,9 +87,18 @@ namespace salt
 /** main entrypoint from main.c */
 extern "C" void salt_tab_main(void)
 {
+    kbd = salt::kbd::KeyboardDriver::getInstance();
     t.set_callback(&term_send);
     t.create_widgets();
+    if (kbd != nullptr) {
+        kbd->start();
+    }
 
     // salt_tab_setup();
     salt_485_main(&uart_recv);
+
+    // if (kbd != nullptr) {
+    //     kbd->stop();
+    // }
+
 }

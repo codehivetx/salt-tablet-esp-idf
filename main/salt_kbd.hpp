@@ -13,15 +13,15 @@
 namespace salt {
 namespace kbd {
 
-class AbstractKeyboardDriver {
+class KeyboardDriver {
 public:
-    static AbstractKeyboardDriver *getInstance();
-    virtual ~AbstractKeyboardDriver();
-    virtual int start();
-    virtual int stop();
+    static KeyboardDriver *getInstance();
+    virtual ~KeyboardDriver();
+    virtual int start() = 0;
+    virtual int stop() = 0;
 
-private:
-    AbstractKeyboardDriver();
+protected:
+    KeyboardDriver();
 };
 
 

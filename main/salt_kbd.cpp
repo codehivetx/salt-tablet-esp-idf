@@ -33,10 +33,10 @@ namespace kbd {
 
 static const char *TAG = "salt_kbd";
 
-class EspKeyboardDriver : public AbstractKeyboardDriver {
+class EspKeyboardDriver : public KeyboardDriver {
 public:
-    virtual int start();
-    virtual int stop();
+    int start() override;
+    int stop() override;
     EspKeyboardDriver();
     // called by the event task
     int eventLoop();
@@ -66,6 +66,10 @@ extern "C"
     {
         ((EspKeyboardDriver *)arg)->eventLoop();
     }
+}
+
+EspKeyboardDriver::EspKeyboardDriver() {
+
 }
 
 int EspKeyboardDriver::start() {
@@ -758,9 +762,13 @@ int EspKeyboardDriver::eventLoop() {
 // AbstractKeyboardDriver --------------------------------------------
 class EspKeyboardDriver;
 
-AbstractKeyboardDriver::~AbstractKeyboardDriver() {}
+KeyboardDriver::KeyboardDriver() {
+    
+}
 
-AbstractKeyboardDriver *AbstractKeyboardDriver::getInstance() {
+KeyboardDriver::~KeyboardDriver() {}
+
+KeyboardDriver *KeyboardDriver::getInstance() {
     return new EspKeyboardDriver();
 }
 
