@@ -5,6 +5,7 @@
 #include "salt_485.hpp"
 #include "salt_term.hpp"
 #include "salt_kbd.hpp"
+#include "salt_key_engine.hpp"
 
 static const char *TAG = "salt_tab";
 
@@ -88,10 +89,15 @@ namespace salt
 extern "C" void salt_tab_main(void)
 {
     kbd = salt::kbd::KeyboardDriver::getInstance();
+    kbd->adopt(salt::kbd::engine::KeyEngine::createInstance(nullptr /** TODO: char receiver */));
     t.set_callback(&term_send);
     t.create_widgets();
     if (kbd != nullptr) {
+        ESP_LOGI(TAG, "starting kbd");
         kbd->start();
+    } else {
+        ESP_LOGE(TAG, "cant start null kbd");
+
     }
 
     // salt_tab_setup();

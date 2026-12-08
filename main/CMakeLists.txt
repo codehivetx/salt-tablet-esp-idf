@@ -6,6 +6,7 @@ idf_component_register(
         "salt_tab_main.cpp"
         "salt_term.cpp"
         "salt_kbd.cpp"
+        "salt_key_engine.cpp"
         "../components/waveshare_rgb_lcd_port.c"
     INCLUDE_DIRS
         "."
