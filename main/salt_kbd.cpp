@@ -33,22 +33,13 @@ namespace kbd {
 
 static const char *TAG = "salt_kbd";
 
-// AbstractKeyboardDriver --------------------------------------------
-class EspKeyboardDriver;
-
-AbstractKeyboardDriver::~AbstractKeyboardDriver() {}
-
-AbstractKeyboardDriver &AbstractKeyboardDriver::getInstance() {
-    return new EspKeyboardDriver();
-}
-
 class EspKeyboardDriver : public AbstractKeyboardDriver {
 public:
     virtual int start();
     virtual int stop();
     EspKeyboardDriver();
     // called by the event task
-    void eventLoop();
+    int eventLoop();
 
     // called by callbacks. public here just for simplified linkage.
     void deviceCallback(hid_host_device_handle_t hid_device_handle,
@@ -59,7 +50,7 @@ public:
                                void *arg);
                                
     void hostInterface(hid_host_device_handle_t hid_device_handle,
-                                 const hid_host_interface_event_t event)
+                                 const hid_host_interface_event_t event);
 
     void usbLibTask();
 
@@ -67,7 +58,7 @@ private:
     QueueHandle_t app_event_queue = NULL;
     bool g_running = true;
     TaskHandle_t g_evtTask = nullptr;
-}
+};
 
 extern "C"
 {
@@ -77,21 +68,22 @@ extern "C"
     }
 }
 
-void EspKeyboardDriver::eventLoop() {
-
-}
-
 int EspKeyboardDriver::start() {
     ESP_LOGI(TAG, "Creating usb event loop task");
     BaseType_t ret = xTaskCreate(event_task, "usb_evt_loop", 2048, (void*)this, 2, &g_evtTask);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create usb event loop task");
-    }nullptr
+        return 1;
+    }
+
+    return 0;
 }
 
 int EspKeyboardDriver::stop() {
     ESP_LOGI(TAG, "Requested loop to stop");
     g_running = false;
+
+    return 0; // for now, always succeed
 }
 
 
@@ -628,7 +620,7 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
  *
  * @param[in] arg  Not used
  */
-extern "C" static void usb_lib_task(void *arg)
+extern "C" void usb_lib_task(void *arg)
 {
     ((EspKeyboardDriver*)arg) -> usbLibTask();
 }
@@ -661,29 +653,6 @@ void EspKeyboardDriver::usbLibTask() {
 }
 
 /**
- * @brief BOOT button pressed callback
- *
- * Signal application to exit the HID Host task
- *
- * @param[in] arg Unused
- */
-extern "C" static void gpio_isr_cb(void *arg)
-{
-    BaseType_t xTaskWoken = pdFALSE;
-    const app_event_queue_t evt_queue = {
-        .event_group = APP_EVENT,
-    };
-
-    if (app_event_queue) {
-        xQueueSendFromISR(app_event_queue, &evt_queue, &xTaskWoken);
-    }
-
-    if (xTaskWoken == pdTRUE) {
-        portYIELD_FROM_ISR();
-    }
-}
-
-/**
  * @brief HID Host Device callback
  *
  * Puts new HID Device event to the queue
@@ -699,7 +668,7 @@ extern "C" void hid_host_device_callback(hid_host_device_handle_t hid_device_han
     ((EspKeyboardDriver*)arg) ->deviceCallback(hid_device_handle, event);
 }
 
-EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handle,
+void EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handle,
                               const hid_host_driver_event_t event) {
     app_event_queue_t evt_queue = {};
 
@@ -707,7 +676,7 @@ EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handle,
     // HID Host Device related info
     evt_queue.hid_host_device.handle = hid_device_handle;
     evt_queue.hid_host_device.event = event;
-    evt_queue.hid_host_device.arg = arg;
+    evt_queue.hid_host_device.arg = (void *)this; // pass this so the cb can call back in
 
     if (app_event_queue) {
         xQueueSend(app_event_queue, &evt_queue, 0);
@@ -780,10 +749,21 @@ int EspKeyboardDriver::eventLoop() {
     // shutdown
     ESP_LOGI(TAG, "HID Driver uninstall");
     ESP_ERROR_CHECK(hid_host_uninstall());
-    gpio_isr_handler_remove(APP_QUIT_PIN);
+    // gpio_isr_handler_remove(APP_QUIT_PIN);
     xQueueReset(app_event_queue);
     vQueueDelete(app_event_queue);
+    return 0; // ok for now
 }
+
+// AbstractKeyboardDriver --------------------------------------------
+class EspKeyboardDriver;
+
+AbstractKeyboardDriver::~AbstractKeyboardDriver() {}
+
+AbstractKeyboardDriver *AbstractKeyboardDriver::getInstance() {
+    return new EspKeyboardDriver();
+}
+
 
 }
 }
