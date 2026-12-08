@@ -83,13 +83,26 @@ namespace salt
     //     lv_obj_center(label);
     // }
 
+
+class SaltTermKeyHandler : public Receiver<kbd::kchar> {
+    public:
+        SaltTermKeyHandler(term::SaltTerm& t) : term(t) {}
+        virtual int receive(const kbd::kchar &k) {
+            term.input(k);
+            return 0;
+        }
+    private:
+        term::SaltTerm& term;
+};
+
 }
 
 /** main entrypoint from main.c */
 extern "C" void salt_tab_main(void)
 {
     kbd = salt::kbd::KeyboardDriver::getInstance();
-    kbd->adopt(salt::kbd::engine::KeyEngine::createInstance(nullptr /** TODO: char receiver */));
+    
+    kbd->adopt(salt::kbd::engine::KeyEngine::createInstance(new salt::SaltTermKeyHandler(t)));
     t.set_callback(&term_send);
     t.create_widgets();
     if (kbd != nullptr) {

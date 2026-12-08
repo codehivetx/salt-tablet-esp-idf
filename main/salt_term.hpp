@@ -18,12 +18,14 @@ namespace salt
             void set_callback(term_recv_t cb);
 
             void add_text(const char *buf);
+            void input(char key);
 
             // called by the input_callback
             void input(lv_event_t *e);
 
             int create_widgets();
         private:
+            void handle_enter();
 
             term_recv_t g_callback;
 

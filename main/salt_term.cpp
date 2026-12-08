@@ -108,6 +108,35 @@ namespace salt
       me->input(e);
     }
 
+    void SaltTerm::handle_enter()
+    {
+      /* Read the NSH Input */
+
+      const char *cmd;
+      DEBUGASSERT(g_input != NULL);
+      cmd = lv_textarea_get_text(g_input);
+      if (cmd == NULL || cmd[0] == 0)
+      {
+        return;
+      }
+
+      /* Send the Command to NSH stdin */
+
+      handle_output(cmd, ::strlen(cmd));
+
+      /* Erase the NSH Input */
+
+      lv_textarea_set_text(g_input, "");
+    }
+
+    void SaltTerm::input(char c) {
+      if(c == '\r') {
+        handle_enter();
+      } else {
+        lv_textarea_add_char(g_input, c);
+      }
+    }
+
     void SaltTerm::input(lv_event_t *e)
     {
       /* Decode the LVGL Event */
@@ -134,23 +163,7 @@ namespace salt
 
         if (key[0] == 0xef && key[1] == 0xa2 && key[2] == 0xa2)
         {
-          /* Read the NSH Input */
-
-          const char *cmd;
-          DEBUGASSERT(g_input != NULL);
-          cmd = lv_textarea_get_text(g_input);
-          if (cmd == NULL || cmd[0] == 0)
-          {
-            return;
-          }
-
-          /* Send the Command to NSH stdin */
-
-          handle_output(cmd, ::strlen(cmd));
-
-          /* Erase the NSH Input */
-
-          lv_textarea_set_text(g_input, "");
+          handle_enter();
         }
       }
     }
