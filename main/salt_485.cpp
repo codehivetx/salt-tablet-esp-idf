@@ -64,8 +64,8 @@ static void echo_task(void *arg)
             if (CALLBACK != nullptr) {
                 CALLBACK((const char *)data, len);
             }
-            data[0]++;
-            uart_write_bytes(ECHO_UART_PORT_NUM, (const char *)data, len);
+            // data[0]++;
+            // uart_write_bytes(ECHO_UART_PORT_NUM, (const char *)data, len);
         }
     }
 }
