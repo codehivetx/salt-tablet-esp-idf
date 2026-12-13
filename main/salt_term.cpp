@@ -34,6 +34,8 @@
 
 #include <string.h>
 
+#include "fonts/source_code_pro.h"
+
 // TODO: fix
 #define DEBUGASSERT(x)
 #define OK 0
@@ -201,8 +203,7 @@ namespace salt
       /* Set the Font Style for NSH Input and Output to a Monospaced Font */
 
       lv_style_init(&g_terminal_style);
-      // TODO: need to pick font.
-      // lv_style_set_text_font(&g_terminal_style, &lv_font_unscii_16);
+      lv_style_set_text_font(&g_terminal_style, &source_code_pro_14);
       /* Create an LVGL Container with Column Flex Direction */
 
       g_col = lv_obj_create(lv_scr_act());
