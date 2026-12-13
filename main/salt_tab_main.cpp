@@ -95,14 +95,44 @@ class SaltTermKeyHandler : public Receiver<kbd::kchar> {
         term::SaltTerm& term;
 };
 
+class SaltTermConnectHandler : public Receiver<kbd::HidEvent> {
+    public:
+        SaltTermConnectHandler(term::SaltTerm& t) : term(t) {}
+        virtual int receive(const kbd::HidEvent &k) {
+            if(k.proto == kbd::EProto::kKeyboard) {
+                if (k.event == kbd::EProtoEvent::kConnected) {
+                    if(kbdCount == 0) {
+                        t.set_on_screen(false);
+                    }
+                    kbdCount++;
+                    ESP_LOGI(TAG, "kbd connected: kbds %d", kbdCount);
+                }
+                else if (k.event == kbd::EProtoEvent::kDisconnected)
+                {
+                    kbdCount--;
+                    ESP_LOGI(TAG, "kbd disconnected: kbds %d", kbdCount);
+                    if(kbdCount <= 0) {
+                        t.set_on_screen(true);
+                    }
+                }
+            }
+            return 0;
+        }
+    private:
+        int kbdCount = 0;
+        term::SaltTerm& term;
+};
+
 }
 
 /** main entrypoint from main.c */
 extern "C" void salt_tab_main(void)
 {
     kbd = salt::kbd::KeyboardDriver::getInstance();
-    
+
     kbd->adopt(salt::kbd::engine::KeyEngine::createInstance(new salt::SaltTermKeyHandler(t)));
+    // add listener for USB
+    kbd->adopt(new salt::SaltTermConnectHandler(t));
     t.set_callback(&term_send);
     t.create_widgets();
     if (kbd != nullptr) {
@@ -116,8 +146,8 @@ extern "C" void salt_tab_main(void)
     // salt_tab_setup();
     salt_485_main(&uart_recv);
 
+    // TODO: shutdown
     // if (kbd != nullptr) {
     //     kbd->stop();
     // }
-
 }

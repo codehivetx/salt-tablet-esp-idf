@@ -24,6 +24,9 @@ namespace salt
             void input(lv_event_t *e);
 
             int create_widgets();
+
+            // show or hide the onscreen kbd
+            void set_on_screen(bool showOnscreen);
         private:
             void handle_enter();
 

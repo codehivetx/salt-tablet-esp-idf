@@ -175,6 +175,13 @@ namespace salt
       }
     }
 
+    void SaltTerm::set_on_screen(bool isOnScreen) {
+      // hide the kb
+      if (esp_lv_adapter_lock(-1) != ESP_OK) return;
+      lv_obj_set_hidden(g_kb, !isOnScreen);
+      esp_lv_adapter_unlock();
+    }
+
     /****************************************************************************
      * Name: create_widgets
      *
