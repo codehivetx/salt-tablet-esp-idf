@@ -140,6 +140,9 @@ namespace salt
       if (esp_lv_adapter_lock(-1) != ESP_OK) return;
       if(c == '\r') {
         handle_enter();
+      } else if(c == '\b') {
+        // handle_backspace(); // TODO: 
+        lv_textarea_delete_char(g_input);
       } else {
         lv_textarea_add_char(g_input, c);
       }
@@ -261,6 +264,8 @@ namespace salt
       if (g_callback != nullptr)
       {
         (*g_callback)(cmd, len);
+        const char enter[] = "\n\0";
+        (*g_callback)(enter, 1);
       }
       else
       {

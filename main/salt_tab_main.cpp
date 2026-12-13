@@ -143,6 +143,8 @@ extern "C" void salt_tab_main(void)
 
     }
 
+    t.add_text("Welcome to the Salt Tablet\n\n");
+
     // salt_tab_setup();
     salt_485_main(&uart_recv);
 
