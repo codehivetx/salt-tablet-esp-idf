@@ -8,7 +8,10 @@ namespace kbd {
 
 namespace engine {
 
-/** additional keys */
+/** 
+ * additional keys
+ * TODO: we might be better off just using special kchars - or widening the kchar type to be a struct. 
+ */
 enum EFrameKey {
     kEscape,
     kLeftArrow,

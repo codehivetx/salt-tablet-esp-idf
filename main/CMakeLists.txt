@@ -23,3 +23,8 @@ endif()
 if(lvgl_lib)
     target_compile_options(${lvgl_lib} PRIVATE -Wno-format)
 endif()
+
+# idf_component_register()
+add_prebuilt_library(ghostty_vt_lib "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/lib/libghostty-vt.a")
+target_include_directories(ghostty_vt_lib INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/include")
+target_link_libraries(${COMPONENT_LIB} INTERFACE ghostty_vt_lib)
