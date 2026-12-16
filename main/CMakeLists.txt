@@ -11,7 +11,8 @@ idf_component_register(
         "fonts/source_code_pro_14.c"
     INCLUDE_DIRS
         "."
-        "../components")
+        "../components"
+        "../vendor/ghostty/include")
 
 idf_build_get_property(build_components BUILD_COMPONENTS)
 if("lvgl" IN_LIST build_components)
@@ -26,5 +27,5 @@ endif()
 
 # idf_component_register()
 add_prebuilt_library(ghostty_vt_lib "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/lib/libghostty-vt.a")
-target_include_directories(ghostty_vt_lib INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/include")
+target_include_directories(ghostty_vt_lib INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/include") # TODO: dup
 target_link_libraries(${COMPONENT_LIB} INTERFACE ghostty_vt_lib)

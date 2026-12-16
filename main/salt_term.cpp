@@ -36,6 +36,8 @@
 
 #include "fonts/source_code_pro.h"
 
+#include <ghostty/vt.h>
+
 // TODO: fix
 #define DEBUGASSERT(x)
 #define OK 0
@@ -44,6 +46,16 @@ namespace salt
 {
   namespace term
   {
+
+    class TermInnards {
+      public:
+       TermInnards() {}
+       ~TermInnards() {}
+
+       public:
+        // public for now
+         GhosttyTerminal terminal;
+    };
 
     /****************************************************************************
      * Name: remove_escape_codes
@@ -87,8 +99,15 @@ namespace salt
           g_input(nullptr),
           g_output(nullptr),
           g_kb(nullptr),
-          g_terminal_style()
+          g_terminal_style(),
+          g_innards(new TermInnards())
     {
+      GhosttyResult result = ghostty_terminal_new(NULL, &g_innards->terminal, 80, 24);
+      assert(result == GHOSTTY_SUCCESS);
+    }
+
+    SaltTerm::~SaltTerm() {
+      ghostty_terminal_free(&g_innards->terminal);
     }
 
     /****************************************************************************
