@@ -16,6 +16,7 @@ namespace salt
         {
         public:
             SaltTerm();
+            ~SaltTerm();
 
             void set_callback(term_recv_t cb);
 
