@@ -49,12 +49,20 @@ namespace salt
 
     class TermInnards {
       public:
-       TermInnards() {}
-       ~TermInnards() {}
+       TermInnards() :
+       terminal(), createStatus(GHOSTTY_SUCCESS) {
+         createStatus = ghostty_terminal_new(NULL, &terminal, 80, 24);
+       }
+       ~TermInnards() {
+        if (createStatus == GHOSTTY_SUCCESS) {
+          ghostty_terminal_free(terminal);
+        } // else: not alloc'd
+       }
 
        public:
         // public for now
          GhosttyTerminal terminal;
+         GhosttyResult createStatus;
     };
 
     /****************************************************************************
@@ -102,12 +110,10 @@ namespace salt
           g_terminal_style(),
           g_innards(new TermInnards())
     {
-      GhosttyResult result = ghostty_terminal_new(NULL, &g_innards->terminal, 80, 24);
-      assert(result == GHOSTTY_SUCCESS);
+      assert(g_innards->createStatus == GHOSTTY_SUCCESS);
     }
 
     SaltTerm::~SaltTerm() {
-      ghostty_terminal_free(&g_innards->terminal);
     }
 
     /****************************************************************************
