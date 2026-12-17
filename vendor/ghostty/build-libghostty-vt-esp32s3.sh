@@ -131,7 +131,6 @@ PREFIX="${PREFIX:-${ROOT}/}"
 DEFAULT_ARGS=(
   -Demit-lib-vt
   -Dtarget=xtensa-freestanding-none
-  -Dcpu=esp32s3
   -Doptimize=ReleaseSmall
   -Dsimd=false
   --prefix "${PREFIX}"
