@@ -59,7 +59,7 @@ SRCTAG="vt-1.1.0"
 
 if [ ! -d ${SRCROOT} ]; then
   echo "Checking out ${SRCROOT}: ${SRCREPO}#${SRCTAG}"
-  git clone https://github.com/${SRCREPO}.git -b ${SRCTAG} --reference-if-able ${HOME}/src/ghostty ${SRCROOT}
+  git clone https://github.com/${SRCREPO}.git -b ${SRCTAG}
 fi
 
 # SHA256 hashes from kassane/zig-esp-idf-sample cmake/zig-download.cmake
@@ -139,10 +139,10 @@ DEFAULT_ARGS=(
 
 echo "==> building libghostty-vt for esp32s3 (xtensa-freestanding-none)"
 echo "    prefix: ${PREFIX}"
-echo "    ${DEFAULT_ARGS}"
+echo "    ${DEFAULT_ARGS[*]}"
 echo "    extra args: $*"
 echo "    dir: ${SRCROOT}"
 
-cd ${SRCROOT}
+cd "${SRCROOT}"
 
 exec "${ZIG_BIN}" build "${DEFAULT_ARGS[@]}" "$@"
