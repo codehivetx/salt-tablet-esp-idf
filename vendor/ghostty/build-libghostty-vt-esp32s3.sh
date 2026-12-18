@@ -122,6 +122,10 @@ fi
 echo "==> using zig: ${ZIG_BIN}"
 "${ZIG_BIN}" version
 
+# Export ZIG environment variable so that subcommands (zig build-lib, etc.)
+# also use the same Espressif Zig fork instead of picking up a default from PATH.
+export ZIG="${ZIG_BIN}"
+
 # store output here.
 PREFIX="${PREFIX:-${ROOT}/}"
 
