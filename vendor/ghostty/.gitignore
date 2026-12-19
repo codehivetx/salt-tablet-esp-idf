@@ -1,6 +1,5 @@
-# toolchain
-zig-esp-toolchain
 # repo
 ghostty
-zig-cache
 build.log
+#toolchain
+/zig-*
