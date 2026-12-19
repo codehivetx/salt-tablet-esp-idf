@@ -3,3 +3,4 @@ zig-esp-toolchain
 # repo
 ghostty
 zig-cache
+build.log
