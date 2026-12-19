@@ -44,8 +44,9 @@ Vendored `libghostty-vt` build area for ESP32-S3 (Xtensa, freestanding). This di
 
 - `build-libghostty-vt-esp32s3.sh` — local build script (the supported entrypoint).
 - `ghostty/` — upstream Ghostty checkout used as build source (script clones `https://github.com/ghostty-org/ghostty.git` tag `vt-1.1.0` if missing). **Do not hand-edit files in `ghostty/` for this repo's checkpoint notes; treat as upstream source.**
-- `zig-upstream/` — upstream Zig repository (codeberg.org/ziglang/zig) with bundled LLVM 23.1.6 that includes experimental Xtensa support.
-- `zig-prebuilds/` — cached Zig tarball download (gitignored).
+- `zig-esp-toolchain/` — cached prebuilt Espressif Zig download (gitignored).
+- `toolchain/` — local source-build toolchain area (gitignored but retained locally). `toolchain/src/zig-espressif-bootstrap/` contains the kept Espressif Zig bootstrap checkout, including `llvm/`; build/install outputs live under `toolchain/build/` and `toolchain/install/`.
+- `.zig-cache/` — isolated Zig caches used by the build script (gitignored).
 - `lib/libghostty-vt.a` — static library linked by `main/CMakeLists.txt`.
 - `include/ghostty/` — C headers used by the firmware.
 
@@ -57,18 +58,24 @@ Run:
 ./vendor/ghostty/build-libghostty-vt-esp32s3.sh
 ```
 
-The script builds Zig from upstream with LLVM 23 (bundled, experimental Xtensa) and then uses it to build `libghostty-vt` targeting `xtensa-freestanding-none`.
+By default the script downloads the pinned prebuilt Espressif Xtensa Zig fork and uses it to build `libghostty-vt` targeting `xtensa-freestanding-none`. To build a local Zig+LLVM toolchain from source instead:
+
+```sh
+./vendor/ghostty/build-libghostty-vt-esp32s3.sh --build-toolchain --toolchain-source=bootstrap
+```
+
+This clones/keeps `toolchain/src/zig-espressif-bootstrap/` (including its `llvm/` directory), configures LLVM with `-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`, builds host LLVM+Zig into `toolchain/`, and uses that Zig for the Ghostty build. Bootstrap source/build/install are gitignored but retained locally.
 
 ### Background: Zig/LLVM toolchain selection
 
-Espressif Zig 0.17.0 (based on LLVM 22.x) cannot handle Xtensa register allocation in debug/release builds, hitting:
-- Link-time ICE: `Cannot scavenge register without an emergency spill slot!`
-- Undefined symbols even with `bundle_compiler_rt = true`
+Espressif Zig 0.17.0 (based on LLVM 22.x) can build Ghostty VT with `-Doptimize=ReleaseSmall`, but other optimization levels have hit the Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`). The current static `libghostty-vt.a` is still not link-complete; undefineds include Ghostty/Zig internals and compiler-rt/softfloat symbols.
 
-Upstream Zig master (codeberg.org/ziglang/zig) bundles LLVM 23.1.6 which has experimental Xtensa support via `lib/std/Target/xtensa.zig`. Use upstream Zig, not Espressif's fork:
-- Clone from codeberg.org into `zig-upstream/zig-master`
-- Build with `-Denable-llvm=yes` (uses bundled LLVM) and LLVM config `LLVM_CONFIG_BINARY=<built>/bin/llvm-config`
-- Target Xtensa freestanding with `-Dtarget=xtensa-freestanding-none -Doptimize=ReleaseSmall -Dsimd=false`
+The supported toolchain is the Espressif Xtensa Zig fork because it actually knows `-mcpu=esp32s3`. Two modes are supported by `build-libghostty-vt-esp32s3.sh`:
+
+- Prebuilt: download the pinned `0.17.0-xtensa` release into `zig-esp-toolchain/`.
+- Bootstrap source-build: clone `kassane/zig-espressif-bootstrap` into `toolchain/src/zig-espressif-bootstrap/`, keep the `llvm/` directory there, build host LLVM with Xtensa experimental enabled (`-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`), build host Zig, then build `libghostty-vt` with `-Dtarget=xtensa-freestanding-none -Doptimize=ReleaseSmall -Dsimd=false`.
+
+Upstream Zig/LLVM experiments (e.g. LLVM 23 experimental Xtensa) are not the default here because their observed CPU list may not include `esp32s3`; see the notes in the root/vendor docs if revisiting that path.
 
 ### Current status (checkpoint)
 
