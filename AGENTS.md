@@ -87,11 +87,19 @@ Upstream Zig/LLVM experiments (e.g. LLVM 23 experimental Xtensa) are not the def
 - Toolchain observation: with the current Espressif Zig, `-Doptimize=Debug`, `ReleaseFast`, and `ReleaseSafe` hit an Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`); `ReleaseSmall` produces an archive.
 - Reference integration pattern: [Uzaaft/libghostty-esp32](https://github.com/Uzaaft/libghostty-esp32) builds Ghostty VT as a Zig object linked by ESP-IDF (`addObject` -> `.o`) instead of a freestanding prebuilt `libghostty-vt.a`; useful fallback if the standalone archive remains incomplete.
 
+### Bootstrap toolchain attempt (2026-12-19)
+
+- `./vendor/ghostty/build-libghostty-vt-esp32s3.sh --build-toolchain --toolchain-source=bootstrap` now works for the Espressif fork bootstrap flow.
+- It clones/keeps `vendor/ghostty/toolchain/src/zig-espressif-bootstrap/` (including `llvm/`), builds host LLVM with all default targets + `-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`, builds host Zig, and installs to `vendor/ghostty/toolchain/install/host/`.
+- Built Zig reports `0.17.0-xtensa`; `llvm-config --targets-built` includes `Xtensa`; `llc --version` lists `xtensa`; `zig cc -target xtensa-freestanding-none ... -c` succeeds.
+- End-to-end Ghostty build still fails with this built Zig: `zig build-obj` / Ghostty compiler-rt subcompile reports `LLVM failed to parse 'xtensa-unknown-unknown-unknown': Unable to find target for this triple (no targets are registered)`.
+- Build logs: `vendor/ghostty/toolchain/build.log`, `vendor/ghostty/toolchain/build2.log`, `vendor/ghostty/toolchain/build3.log`.
+
 ### Next Move (for libghostty-vt fix)
 
-1. Extract Zig prebuilds from `zig-prebuilds/` tarball into `zig-upstream/zig-master/`
-2. Configure LLVM build with `LLVM_ENABLE_EXPERIMENTAL=ON` to enable Xtensa backend
-3. Build Zig compiler with the LLVM build using `-Denable-llvm` flag
-4. Rebuild libghostty-vt: `zig build -Demit-lib-vt -Dtarget=xtensa-freestanding-none -Doptimize=ReleaseSmall -Dsimd=false`
-5. Verify symbol resolution: `xtensa-esp32s3-elf-nm --undefined-only vendor/ghostty/lib/libghostty-vt.a`
-6. Copy the fixed archive to `vendor/ghostty/lib/libghostty-vt.a`
+1. Debug why the bootstrap-built Zig can compile C for Xtensa (`zig cc`) but fails Zig/LLVM codegen for `xtensa-freestanding-none` (`zig build-obj` / compiler-rt subcompile).
+2. Compare the built toolchain against the known prebuilt Espressif Zig release (`0.17.0-xtensa`) and the bootstrap repo's full build flow; fix the host-Zig/LLVM build so Xtensa is registered for Zig codegen.
+3. Re-run: `./vendor/ghostty/build-libghostty-vt-esp32s3.sh --toolchain-source=bootstrap`.
+4. Verify symbol resolution: `xtensa-esp32s3-elf-nm --undefined-only vendor/ghostty/lib/libghostty-vt.a`.
+5. Run a real ESP-IDF link: `idf.py build` (ESP-IDF env exported).
+6. If Ghostty/Zig internals remain undefined, switch integration to the ESP-IDF-linked object pattern ([Uzaaft/libghostty-esp32](https://github.com/Uzaaft/libghostty-esp32), `addObject -> .o`) instead of a freestanding standalone `.a`.
