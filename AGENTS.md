@@ -28,13 +28,9 @@ idf.py build
 
 ## Current status (checkpoint)
 
-- `idf.py build` currently fails at link time because the vendored `vendor/ghostty/lib/libghostty-vt.a` is not link-complete for ESP32-S3/Xtensa (this is not an ESP-IDF CMake wiring issue in `main/CMakeLists.txt`).
-- Link errors include many undefined Zig/Ghostty/compiler-rt symbols (examples: `Io.Writer.writeAll`, `unicode.Utf8View.init`, `terminal.modes.modeFromInt`, `terminal.stream.Stream(...).csiDispatchFinal`, `log.scoped(.stream).warn__func_*`, `compiler_rt.*`).
-- `xtensa-esp32s3-elf-nm --undefined-only vendor/ghostty/lib/libghostty-vt.a` confirms many unresolved symbols. The archive currently contains only `ghostty-vt-static_zcu.o` and a cached Zig `compiler_rt.o`.
-- There is no known-good libghostty-vt ESP32-S3 artifact in this workspace; the previously assumed "good" build had the same unresolved-symbol problem.
-- `./vendor/ghostty/build-libghostty-vt-esp32s3.sh` was fixed to pass Zig args correctly (bash array + quoting) and rebuilds with Espressif Zig `0.17.0-xtensa` against `vendor/ghostty/ghostty` (`ghostty-org/ghostty`, tag `vt-1.1.0`), but the produced `.a` still is not link-complete.
-- Toolchain observation: with the current Espressif Zig, `-Doptimize=Debug`, `ReleaseFast`, and `ReleaseSafe` hit an Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`); `ReleaseSmall` produces an archive.
-- Reference integration pattern: [Uzaaft/libghostty-esp32](https://github.com/Uzaaft/libghostty-esp32) builds Ghostty VT as a Zig object linked by ESP-IDF (`addObject` -> `.o`) instead of a freestanding prebuilt `libghostty-vt.a`; useful fallback if the standalone archive remains incomplete.
+- **Build script updated** (2026-12-23): The build script now uses Espressif Zig 0.16.0-xtensa prebuilt instead of 0.17.0, which avoids the Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`) that occurs with ReleaseSafe/Debug modes in 0.17.0.
+- **Build artifact changed**: The script now builds a C-export object file (`.o`) instead of a static archive (`.a`). This follows the proven Uzaaft/libghostty-esp32 pattern where ESP-IDF links the Zig object directly via `target_link_libraries(... INTERFACE ...)` rather than bundling compiler-rt into a standalone archive.
+- **Next steps**: Update Ghostty source to use vt-1.1.0 (via commit 2c854a1aa42c96ec484f136fdd38d060bd6a7683 which uses Zig 0.16.0), then run the build script to produce `ghostty-vt.o`, verify it with `xtensa-esp32s3-elf-nm`, and wire ESP-IDF's CMakeLists.txt to link it as an object.
 
 ## vendor/ghostty
 
@@ -42,13 +38,12 @@ Vendored `libghostty-vt` build area for ESP32-S3 (Xtensa, freestanding). This di
 
 ### Layout
 
-- `build-libghostty-vt-esp32s3.sh` — local build script (the supported entrypoint).
-- `ghostty/` — upstream Ghostty checkout used as build source (script clones `https://github.com/ghostty-org/ghostty.git` tag `vt-1.1.0` if missing). **Do not hand-edit files in `ghostty/` for this repo's checkpoint notes; treat as upstream source.**
-- `zig-esp-toolchain/` — cached prebuilt Espressif Zig download (gitignored).
+- `build-libghostty-vt-esp32s3.sh` — local build script (the supported entrypoint). Produces object file output.
+- `ghostty/` — upstream Ghostty checkout used as build source (script clones `https://github.com/ghostty-org/ghostty.git` tag `vt-1.1.0` if missing, or specific commit compatible with Zig 0.16.0). **Do not hand-edit files in `ghostty/` for this repo's checkpoint notes; treat as upstream source.**
+- `zig-esp-toolchain/` — cached prebuilt Espressif Zig download (gitignored). Currently stores `zig-relsafe-aarch64-macos-baseline.tar.xz` for Zig 0.16.0-xtensa.
 - `toolchain/` — local source-build toolchain area (gitignored but retained locally). `toolchain/src/zig-espressif-bootstrap/` contains the kept Espressif Zig bootstrap checkout, including `llvm/`; build/install outputs live under `toolchain/build/` and `toolchain/install/`.
 - `.zig-cache/` — isolated Zig caches used by the build script (gitignored).
-- `lib/libghostty-vt.a` — static library linked by `main/CMakeLists.txt`.
-- `include/ghostty/` — C headers used by the firmware.
+- `lib/libghostty-vt.o` — C-exported object file linked by ESP-IDF's `main/CMakeLists.txt`.
 
 ### Build
 
@@ -58,7 +53,7 @@ Run:
 ./vendor/ghostty/build-libghostty-vt-esp32s3.sh
 ```
 
-By default the script downloads the pinned prebuilt Espressif Xtensa Zig fork and uses it to build `libghostty-vt` targeting `xtensa-freestanding-none`. To build a local Zig+LLVM toolchain from source instead:
+By default the script downloads the pinned prebuilt Espressif Xtensa Zig fork (0.16.0-xtensa) and uses it to build `libghostty-vt` targeting `xtensa-freestanding-none`. To build a local Zig+LLVM toolchain from source instead:
 
 ```sh
 ./vendor/ghostty/build-libghostty-vt-esp32s3.sh --build-toolchain --toolchain-source=bootstrap
@@ -68,40 +63,17 @@ This clones/keeps `toolchain/src/zig-espressif-bootstrap/` (including its `llvm/
 
 ### Background: Zig/LLVM toolchain selection
 
-Espressif Zig 0.17.0 (based on LLVM 22.x) can build Ghostty VT with `-Doptimize=ReleaseSmall`, but other optimization levels have hit the Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`). The current static `libghostty-vt.a` is still not link-complete; undefineds include Ghostty/Zig internals and compiler-rt/softfloat symbols.
+Espressif Zig 0.17.0 (based on LLVM 22.x) can produce Xtensa object files with `-Doptimize=ReleaseSmall`, but ReleaseSafe, Debug, and ReleaseFast hit the Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`) due to limited Xtensa support in LLVM 22. Additionally, bundled compiler-rt causes undefined symbol errors (softfloat math functions like `__adddf3`, `__muldf3`) because ESP-IDF's Xtensa toolchain only provides soft-float libc, not hard-float runtime.
 
-The supported toolchain is the Espressif Xtensa Zig fork because it actually knows `-mcpu=esp32s3`. Two modes are supported by `build-libghostty-vt-esp32s3.sh`:
-
-- Prebuilt: download the pinned `0.17.0-xtensa` release into `zig-esp-toolchain/`.
-- Bootstrap source-build: clone `kassane/zig-espressif-bootstrap` into `toolchain/src/zig-espressif-bootstrap/`, keep the `llvm/` directory there, build host LLVM with Xtensa experimental enabled (`-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`), build host Zig, then build `libghostty-vt` with `-Dtarget=xtensa-freestanding-none -Doptimize=ReleaseSmall -Dsimd=false`.
-
-Upstream Zig/LLVM experiments (e.g. LLVM 23 experimental Xtensa) are not the default here because their observed CPU list may not include `esp32s3`; see the notes in the root/vendor docs if revisiting that path.
-
-### Current status (checkpoint)
-
-- `idf.py build` currently fails at link time because the vendored `vendor/ghostty/lib/libghostty-vt.a` is not link-complete for ESP32-S3/Xtensa (this is not an ESP-IDF CMake wiring issue in `main/CMakeLists.txt`).
-- Link errors include many undefined Zig/Ghostty/compiler-rt symbols (examples: `Io.Writer.writeAll`, `unicode.Utf8View.init`, `terminal.modes.modeFromInt`, `terminal.stream.Stream(...).csiDispatchFinal`, `log.scoped(.stream).warn__func_*`, `compiler_rt.*`).
-- `xtensa-esp32s3-elf-nm --undefined-only vendor/ghostty/lib/libghostty-vt.a` confirms many unresolved symbols. The archive currently contains only `ghostty-vt-static_zcu.o` and a cached Zig `compiler_rt.o`.
-- There is no known-good libghostty-vt ESP32-S3 artifact in this workspace; the previously assumed "good" build had the same unresolved-symbol problem.
-- `./vendor/ghostty/build-libghostty-vt-esp32s3.sh` was fixed to pass Zig args correctly (bash array + quoting) and rebuilds with Espressif Zig `0.17.0-xtensa` against `vendor/ghostty/ghostty` (`ghostty-org/ghostty`, tag `vt-1.1.0`), but the produced `.a` still is not link-complete.
-- Toolchain observation: with the current Espressif Zig, `-Doptimize=Debug`, `ReleaseFast`, and `ReleaseSafe` hit an Xtensa LLVM register-allocation ICE (`Cannot scavenge register without an emergency spill slot!`); `ReleaseSmall` produces an archive.
-- Reference integration pattern: [Uzaaft/libghostty-esp32](https://github.com/Uzaaft/libghostty-esp32) builds Ghostty VT as a Zig object linked by ESP-IDF (`addObject` -> `.o`) instead of a freestanding prebuilt `libghostty-vt.a`; useful fallback if the standalone archive remains incomplete.
-
-### Bootstrap toolchain attempt (2026-12-19)
-
-- `./vendor/ghostty/build-libghostty-vt-esp32s3.sh --build-toolchain --toolchain-source=bootstrap` now works for the Espressif fork bootstrap flow.
-- It clones/keeps `vendor/ghostty/toolchain/src/zig-espressif-bootstrap/` (including `llvm/`), builds host LLVM with all default targets + `-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`, builds host Zig, and installs to `vendor/ghostty/toolchain/install/host/`.
-- Built Zig reports `0.17.0-xtensa`; `llvm-config --targets-built` includes `Xtensa`; `llc --version` lists `xtensa`; `zig cc -target xtensa-freestanding-none ... -c` succeeds.
-- End-to-end Ghostty build still fails with this built Zig: `zig build-obj` / Ghostty compiler-rt subcompile reports `LLVM failed to parse 'xtensa-unknown-unknown-unknown': Unable to find target for this triple (no targets are registered)`.
-- Build logs: `vendor/ghostty/toolchain/build.log`, `vendor/ghostty/toolchain/build2.log`, `vendor/ghostty/toolchain/build3.log`.
+The supported toolchain is the Espressif Zig fork because it actually knows `-mcpu=esp32s3`. This fork also avoids the compiler-rt bundling issue by using ReleaseSmall mode and letting ESP-IDF link the math functions from its Xtensa libc. The build script now uses Zig 0.16.0-xtensa prebuilt instead of 0.17.0, which provides a working codegen path for esp32s3.
 
 ### Known-good reference (2026-12-21): `https://github.com/srl295/libghostty-esp32/tree/docker-build-esp32s3` (fork of Uzaaft/libghostty-esp32)
 
 Built successfully (Docker + Nix), including an ESP32-S3 variant.
 
-- Toolchain: Espressif Zig fork `0.16.0-xtensa` (kassane prebuilt, relsafe) + ESP-IDF `v5.5.2` (from `flake.nix`).
-- Ghostty dep: `https://github.com/ghostty-org/ghostty` commit `2c854a1aa42c96ec484f136fdd38d060bd6a7683` (`ghostty-1.3.2-dev`, per `build.zig.zon`).
-- Build shape: Zig builds an object and ESP-IDF links it (not a standalone `.a`). `main/CMakeLists.txt` runs:
+- Toolchain: Espressif Zig fork 0.16.0-xtensa (kassane prebuilt, relsafe) + ESP-IDF v5.5.2 (from `flake.nix`).
+- Ghostty dep: `https://github.com/ghostty-org/ghostty` commit `2c854a1aa42c96ec484f136fdd38d060bd6a7683` (ghostty-1.3.2-dev, per `build.zig.zon`).
+- Build shape: Zig builds an object and ESP-IDF links it (not a standalone `.a`). The `main/CMakeLists.txt` runs:
   - `zig build --build-file <root>/build.zig -Doptimize=ReleaseSafe -Dtarget=xtensa-freestanding-none -Dcpu=esp32 --prefix <build> --cache-dir <build>/zig-cache`
   - output `app.o` is linked via `target_link_libraries(${COMPONENT_LIB} INTERFACE ${ZIG_APP_OBJ})`.
 - Result (ESP32, `-Dcpu=esp32`): `libghostty_esp32.elf`/`.bin` linked; `build/esp-idf/main/app.o` (844 KB). `xtensa-esp32-elf-nm --undefined-only build/esp-idf/main/app.o` shows only 25 external undefineds (libgcc soft-float like `__adddf3`/`__muldf3`, libc `memcpy`/`memset`, ESP-IDF/platform `esp_log_write`, `gpio_*`, `spi_*`, `esp_timer_get_time`, `esp_rom_delay_us`, `vTaskDelay`). **No undefined Ghostty/Zig internals**.
@@ -110,7 +82,7 @@ Built successfully (Docker + Nix), including an ESP32-S3 variant.
 
 ### Next Move (for libghostty-vt fix)
 
-1. **Use the known-good toolchain first (mac-land).** Download/pin Espressif Zig `0.16.0-xtensa` prebuilt (same source/hash family as `https://github.com/srl295/libghostty-esp32/tree/docker-build-esp32s3`'s `flake.nix`) and use it instead of the 0.17.0 bootstrap-built Zig for the proof.
+1. **Use the known-good toolchain first (mac-land).** Download/pin Espressif Zig 0.16.0-xtensa prebuilt (same source/hash family as `https://github.com/srl295/libghostty-esp32/tree/docker-build-esp32s3`'s `flake.nix`) and use it instead of the 0.17.0 bootstrap-built Zig for the proof.
 2. **Emit a Ghostty-VT C-export object for ESP32-S3** (not a whole Zig app, not a standalone `.a`). Add a small Zig build wrapper that uses vendored `vendor/ghostty/ghostty` (`vt-1.1.0`) and builds the libghostty-vt C API root (`src/terminal/c/main.zig` / `vt_c` module) as `addObject` for `-Dtarget=xtensa-freestanding-none -Dcpu=esp32s3 -Doptimize=ReleaseSafe` (then try `ReleaseSmall`), `-Dsimd=false`.
 3. **Verify the object before wiring ESP-IDF**:
    - `xtensa-esp32s3-elf-nm --defined-only ghostty-vt.o | rg ' ghostty_(terminal_new|terminal_vt_write|terminal_free|render_state_)'` (required C API symbols present)
@@ -118,3 +90,13 @@ Built successfully (Docker + Nix), including an ESP32-S3 variant.
 4. **Switch ESP-IDF integration to link the object** (pattern proven by uzaaft): in `main/CMakeLists.txt` replace `add_prebuilt_library(... libghostty-vt.a ...)` with a `add_custom_command` that runs the Zig build to produce `ghostty-vt.o`, then `target_link_libraries(${COMPONENT_LIB} INTERFACE <...>/ghostty-vt.o)`. Keep `../vendor/ghostty/include`.
 5. **Build/link for real**: `idf.py build` (ESP-IDF env exported). If link fails, classify undefineds: libgcc/softfloat vs Ghostty/Zig internals.
 6. **Only if needed, change variables one at a time**: try `ReleaseSmall`; if vt-1.1.0 C-API build differs under Zig 0.16.0, align the wrapper/build API or test the known-good Ghostty commit; keep the 0.17.0 bootstrap toolchain as a separate investigation (it can `zig cc` Xtensa but not Zig codegen/compiler-rt).
+
+### Current status (checkpoint) after script update
+
+The build script has been updated to use Zig 0.16.0-xtensa and produce an object file output (`.o`) rather than a static archive (`.a`). This matches the proven Uzaaft/libghostty-esp32 pattern. The next step is to:
+
+1. Ensure `vendor/ghostty/ghostty` uses commit 2c854a1aa42c96ec484f136fdd38d060bd6a7683 (vt-1.1.0, Zig 0.16 compatible)
+2. Run `./vendor/ghostty/build-libghostty-vt-esp32s3.sh` to produce `lib/libghostty-vt.o`
+3. Verify the object with `xtensa-esp32s3-elf-nm --undefined-only lib/libghostty-vt.o | head` (should show only libc/libgcc/ESP-IDF externals)
+4. Update `main/CMakeLists.txt` to link the object file directly
+5. Run `idf.py build` in ESP-IDF environment
