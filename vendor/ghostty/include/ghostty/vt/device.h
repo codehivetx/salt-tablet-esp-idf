@@ -71,7 +71,7 @@ extern "C" {
 /**
  * Color scheme reported in response to a CSI ? 996 n query.
  *
- * @ingroup effects
+ * @ingroup terminal
  */
 typedef enum GHOSTTY_ENUM_TYPED {
     GHOSTTY_COLOR_SCHEME_LIGHT = 0,
@@ -86,7 +86,7 @@ typedef enum GHOSTTY_ENUM_TYPED {
  * The conformance_level is the Pp parameter and features contains the Ps
  * feature codes.
  *
- * @ingroup effects
+ * @ingroup terminal
  */
 typedef struct {
     /** Conformance level (Pp parameter). E.g. 62 for VT220. */
@@ -105,7 +105,7 @@ typedef struct {
  * Returned as part of GhosttyDeviceAttributes in response to a CSI > c query.
  * Response format: CSI > Pp ; Pv ; Pc c
  *
- * @ingroup effects
+ * @ingroup terminal
  */
 typedef struct {
     /** Terminal type identifier (Pp). E.g. 1 for VT220. */
@@ -124,7 +124,7 @@ typedef struct {
  * Returned as part of GhosttyDeviceAttributes in response to a CSI = c query.
  * Response format: DCS ! | D...D ST (DECRPTUI).
  *
- * @ingroup effects
+ * @ingroup terminal
  */
 typedef struct {
     /** Unit ID encoded as 8 uppercase hex digits in the response. */
@@ -138,7 +138,7 @@ typedef struct {
  * CSI > c, or CSI = c queries. The terminal uses whichever sub-struct
  * matches the request type.
  *
- * @ingroup effects
+ * @ingroup terminal
  */
 typedef struct {
     GhosttyDeviceAttributesPrimary primary;

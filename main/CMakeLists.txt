@@ -25,7 +25,7 @@ if(lvgl_lib)
     target_compile_options(${lvgl_lib} PRIVATE -Wno-format)
 endif()
 
-# idf_component_register()
-add_prebuilt_library(ghostty_vt_lib "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/lib/libghostty-vt.a")
-target_include_directories(ghostty_vt_lib INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/include") # TODO: dup
-target_link_libraries(${COMPONENT_LIB} INTERFACE ghostty_vt_lib)
+# libghostty-vt C-ABI shim object (built by vendor/ghostty/build-libghostty-vt-esp32s3.sh).
+# Linked directly rather than as a standalone static archive, which is not
+# link-complete on Xtensa.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/lib/libghostty-vt.o")

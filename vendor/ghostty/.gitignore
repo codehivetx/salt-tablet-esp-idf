@@ -6,3 +6,6 @@ build.log
 # local xtensa toolchain source/build/install (gitignored but retained locally)
 toolchain/
 .zig-cache/
+# generated build outputs
+/lib/libghostty-vt.o
+/vt-object/zig-pkg/
