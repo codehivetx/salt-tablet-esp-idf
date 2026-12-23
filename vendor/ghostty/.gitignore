@@ -7,5 +7,4 @@ build.log
 toolchain/
 .zig-cache/
 # generated build outputs
-/lib/libghostty-vt.o
 /vt-object/zig-pkg/
