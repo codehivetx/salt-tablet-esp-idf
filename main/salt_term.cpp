@@ -36,6 +36,12 @@
 
 #include "fonts/source_code_pro.h"
 
+#include <ghostty/vt.h>
+#include "esp_log.h"
+
+
+static const char *TAG = "salt_term";
+
 // TODO: fix
 #define DEBUGASSERT(x)
 #define OK 0
@@ -44,6 +50,30 @@ namespace salt
 {
   namespace term
   {
+
+    class TermInnards {
+      public:
+       TermInnards() :
+       terminal(), createStatus(GHOSTTY_SUCCESS) {
+         createStatus = ghostty_terminal_new(NULL, &terminal, 80, 24);
+         if (createStatus == GHOSTTY_SUCCESS) {
+          ESP_LOGI(TAG, "Ghostty new'd");
+         } else {
+          ESP_LOGE(TAG, "Err constructing ghostty");
+         }
+       }
+       ~TermInnards() {
+        if (createStatus == GHOSTTY_SUCCESS) {
+          ESP_LOGI(TAG, "Ghostty free'd");
+          ghostty_terminal_free(terminal);
+        } // else: not alloc'd
+       }
+
+       public:
+        // public for now
+         GhosttyTerminal terminal;
+         GhosttyResult createStatus;
+    };
 
     /****************************************************************************
      * Name: remove_escape_codes
@@ -87,8 +117,13 @@ namespace salt
           g_input(nullptr),
           g_output(nullptr),
           g_kb(nullptr),
-          g_terminal_style()
+          g_terminal_style(),
+          g_innards(new TermInnards())
     {
+      assert(g_innards->createStatus == GHOSTTY_SUCCESS);
+    }
+
+    SaltTerm::~SaltTerm() {
     }
 
     /****************************************************************************

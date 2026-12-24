@@ -1,0 +1,16 @@
+.{
+    .name = .ghostty_vt_object,
+    .version = "0.1.0",
+    .fingerprint = 0xa75273deb3a9ce6a,
+    .minimum_zig_version = "0.16.0",
+    .dependencies = .{
+        .ghostty = .{
+            .path = "../ghostty",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "c_shim.zig",
+    },
+}

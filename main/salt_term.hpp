@@ -3,17 +3,20 @@
 
 #include "lvgl.h"
 
+#include <memory>
 namespace salt
 {
     namespace term
     {
-
         typedef void (*term_recv_t)(const char * m, int len);
 
+        /** internal stuff */
+        class TermInnards;
         class SaltTerm
         {
         public:
             SaltTerm();
+            ~SaltTerm();
 
             void set_callback(term_recv_t cb);
 
@@ -46,6 +49,10 @@ namespace salt
 
             /* LVGL Font Style for Input and Output */
             lv_style_t g_terminal_style;
+
+            /* internal stuff */
+            TermInnards *g_innards;
+
         };
 
     }
