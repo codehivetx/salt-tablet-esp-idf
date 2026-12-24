@@ -13,6 +13,7 @@ set -euo pipefail
 # Environment:
 #   ZIG_ESP               Use an existing zig binary (highest precedence)
 #   ZIG_ESP_VERSION       Prebuilt release tag (default: 0.16.0-xtensa)
+#   ZIG_OPTIMIZE          Zig optimize mode (default: ReleaseSafe)
 #   PREFIX                Install prefix (default: vendor/ghostty)
 #   ZIG_GLOBAL_CACHE_DIR  Zig global cache (default: vendor/ghostty/.zig-cache/global)
 #   ZIG_LOCAL_CACHE_DIR   Zig local cache  (default: vendor/ghostty/.zig-cache/local)
@@ -149,7 +150,7 @@ PREFIX="${PREFIX:-${VENDOR_ROOT}}"
 DEFAULT_ARGS=(
   -Dtarget=xtensa-freestanding-none
   -Dcpu=esp32s3
-  -Doptimize=ReleaseSafe
+  -Doptimize=${ZIG_OPTIMIZE:-ReleaseSafe}
   --prefix "${PREFIX}"
   --cache-dir "${ZIG_LOCAL_CACHE_DIR}"
 )

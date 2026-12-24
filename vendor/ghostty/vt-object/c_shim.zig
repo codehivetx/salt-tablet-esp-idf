@@ -1,8 +1,9 @@
 //! Minimal C-ABI shim over the `ghostty-vt` Zig module for ESP32-S3.
 //!
 //! ESP-IDF links the resulting object directly. Only the symbols consumed by
-//! main/salt_term.cpp are exported; this avoids pulling in the full C API
-//! surface (notably f64 color helpers) that trips the Xtensa LLVM backend.
+//! the application are exported; going through the Zig module (instead of the
+//! upstream C API implementation) avoids Xtensa LLVM backend traps under
+//! Espressif Zig 0.16.0-xtensa.
 
 const std = @import("std");
 const vt = @import("ghostty-vt");
@@ -33,6 +34,8 @@ const alloc = std.heap.c_allocator;
 const Wrapper = struct {
     io: vt.TinyIo,
     terminal: vt.Terminal,
+    /// Persistent VT stream so escape sequences split across writes work.
+    stream: vt.TerminalStream,
 };
 
 const Result = enum(c_int) {
@@ -68,7 +71,13 @@ export fn ghostty_terminal_new(
         result.* = null;
         return .out_of_memory;
     };
+    errdefer wrapper.terminal.deinit(alloc);
     wrapper.terminal.flags.shell_redraws_prompt = .false;
+
+    wrapper.stream = vt.TerminalStream.init(.{
+        .allocator = alloc,
+        .handler = wrapper.terminal.vtHandler(),
+    });
 
     result.* = @ptrCast(wrapper);
     return .success;
@@ -76,6 +85,18 @@ export fn ghostty_terminal_new(
 
 export fn ghostty_terminal_free(terminal: ?*anyopaque) callconv(.c) void {
     const wrapper: *Wrapper = @ptrCast(@alignCast(terminal orelse return));
+    wrapper.stream.deinit();
     wrapper.terminal.deinit(alloc);
     alloc.destroy(wrapper);
+}
+
+export fn ghostty_terminal_vt_write(
+    terminal: ?*anyopaque,
+    data: ?[*]const u8,
+    len: usize,
+) callconv(.c) void {
+    const wrapper: *Wrapper = @ptrCast(@alignCast(terminal orelse return));
+    if (len == 0) return;
+    const ptr = data orelse return;
+    wrapper.stream.nextSlice(ptr[0..len]);
 }

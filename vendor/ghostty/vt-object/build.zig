@@ -13,6 +13,16 @@ pub fn build(b: *std.Build) void {
         "vt-features",
         "Comma-separated libghostty-vt feature modifications (e.g. -all)",
     ) orelse "-all";
+    const shim_root = b.option(
+        []const u8,
+        "shim-root",
+        "Root source file (relative to vt-object/) for the compiled object",
+    ) orelse "c_shim.zig";
+    const c_abi = b.option(
+        bool,
+        "c-abi",
+        "Use the ghostty-vt-c module (C ABI build options) and import its modules",
+    ) orelse false;
 
     const ghostty = b.dependency("ghostty", .{
         .target = target,
@@ -22,13 +32,22 @@ pub fn build(b: *std.Build) void {
     });
 
     const root = b.createModule(.{
-        .root_source_file = b.path("c_shim.zig"),
+        .root_source_file = b.path(shim_root),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
         .pic = false,
     });
-    root.addImport("ghostty-vt", ghostty.module("ghostty-vt"));
+    if (c_abi) {
+        // For probing @export(&c.<fn>, ...) aliases of upstream's C API:
+        // ghostty-vt-c sets c_abi = true, required by its extern C types.
+        const vt_mod = ghostty.module("ghostty-vt-c");
+        for (vt_mod.import_table.keys(), vt_mod.import_table.values()) |name, module| {
+            root.addImport(name, module);
+        }
+    } else {
+        root.addImport("ghostty-vt", ghostty.module("ghostty-vt"));
+    }
 
     const obj = b.addObject(.{
         .name = "ghostty-vt",
