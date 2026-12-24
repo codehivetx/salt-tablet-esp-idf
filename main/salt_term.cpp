@@ -92,23 +92,62 @@ namespace salt
 
     static void remove_escape_codes(char *buf, int len)
     {
-      int i;
-      int j;
+      int i = 0;
+      int out = 0;
 
-      for (i = 0; i < len; i++)
+      while (i < len)
       {
-        /* Escape Code looks like 0x1b 0x5b 0x4b */
-
-        if (buf[i] == 0x1b)
+        unsigned char c = static_cast<unsigned char>(buf[i]);
+        if (c == 0x1b && i + 1 < len)
         {
-          /* Remove 3 bytes */
-
-          for (j = i; j + 2 < len; j++)
+          unsigned char next = static_cast<unsigned char>(buf[i + 1]);
+          if (next == '[')
           {
-            buf[j] = buf[j + 3];
+            /* CSI: ESC [ ... <final byte 0x40-0x7E> */
+            i += 2;
+            while (i < len)
+            {
+              unsigned char ch = static_cast<unsigned char>(buf[i++]);
+              if (ch >= 0x40 && ch <= 0x7e)
+              {
+                break;
+              }
+            }
+            continue;
           }
+
+          if (next == ']')
+          {
+            /* OSC: ESC ] ... (BEL or ESC \) */
+            i += 2;
+            while (i < len)
+            {
+              unsigned char ch = static_cast<unsigned char>(buf[i]);
+              if (ch == 0x07)
+              {
+                i++;
+                break;
+              }
+              if (ch == 0x1b && i + 1 < len && buf[i + 1] == '\\')
+              {
+                i += 2;
+                break;
+              }
+              i++;
+            }
+            continue;
+          }
+
+          /* Other ESC sequence: drop ESC and the next byte if present. */
+          i += 2;
+          continue;
         }
+
+        buf[out++] = static_cast<char>(c);
+        i++;
       }
+
+      buf[out] = '\0';
     }
 
     SaltTerm::SaltTerm()
@@ -218,7 +257,11 @@ namespace salt
     void SaltTerm::set_on_screen(bool isOnScreen) {
       // hide the kb
       if (esp_lv_adapter_lock(-1) != ESP_OK) return;
-      lv_obj_set_hidden(g_kb, !isOnScreen);
+      if (isOnScreen) {
+        lv_obj_remove_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+      } else {
+        lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
+      }
       esp_lv_adapter_unlock();
     }
 
@@ -244,7 +287,7 @@ namespace salt
       lv_style_set_text_font(&g_terminal_style, &source_code_pro_14);
       /* Create an LVGL Container with Column Flex Direction */
 
-      g_col = lv_obj_create(lv_scr_act());
+      g_col = lv_obj_create(lv_screen_active());
       DEBUGASSERT(g_col != NULL);
       lv_obj_set_size(g_col, LV_PCT(100), LV_PCT(100));
       lv_obj_set_flex_flow(g_col, LV_FLEX_FLOW_COLUMN);
@@ -288,9 +331,18 @@ namespace salt
         return;
       if (g_output == nullptr)
         return;
-      auto buf2 = lv_strndup(buf, 1024);
-      remove_escape_codes(buf2, lv_strlen(buf2));
-      lv_textarea_add_text(g_output, buf2);
+      constexpr size_t max_len = 1024;
+      char *buf2 = static_cast<char *>(lv_malloc(max_len + 1));
+      if (buf2 == nullptr)
+      {
+        return;
+      }
+      lv_strlcpy(buf2, buf, max_len + 1);
+      remove_escape_codes(buf2, ::strlen(buf2));
+      if (buf2[0] != '\0')
+      {
+        lv_textarea_add_text(g_output, buf2);
+      }
       lv_free(buf2);
     }
 

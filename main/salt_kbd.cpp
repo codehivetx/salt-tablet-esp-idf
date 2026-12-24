@@ -60,9 +60,12 @@ public:
     void hid_host_keyboard_report_callback(const uint8_t *const data, const int length);
 
 private:
+    void resetKeyboardState();
+
     QueueHandle_t app_event_queue = NULL;
     bool g_running = true;
     TaskHandle_t g_evtTask = nullptr;
+    uint8_t prev_keys[HID_KEYBOARD_KEY_MAX] = {0};
 };
 
 extern "C"
@@ -180,6 +183,11 @@ static inline bool key_found(const uint8_t *const src,
     return false;
 }
 
+void EspKeyboardDriver::resetKeyboardState()
+{
+    memset(prev_keys, 0, sizeof(prev_keys));
+}
+
 /**
  * @brief USB HID Host Keyboard Interface report callback handler
  *
@@ -194,14 +202,7 @@ void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const d
         return;
     }
 
-    static uint8_t prev_keys[HID_KEYBOARD_KEY_MAX] = { 0 };
-    key_event_t key_event;
-
-#if KEYBOARD_ENTER_ALT_ESCAPE
-    if (!hid_keyboard_is_modifier_alt(kb_report->modifier.val)) {
-        hid_keyboard_alt_code_process_complete();
-    }
-#endif
+    key_event_t key_event = {};
 
     for (int i = 0; i < HID_KEYBOARD_KEY_MAX; i++) {
 
@@ -209,7 +210,7 @@ void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const d
         if (prev_keys[i] > HID_KEY_ERROR_UNDEFINED &&
                 !key_found(kb_report->key, prev_keys[i], HID_KEYBOARD_KEY_MAX)) {
             key_event.key_code = prev_keys[i];
-            key_event.modifier = 0;
+            key_event.modifier = kb_report->modifier.val;
             key_event.state = key_event_t::key_state::KEY_STATE_RELEASED;
             receiveKeyScan(key_event);
         }
@@ -296,14 +297,22 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
     uint8_t data[64] = { 0 };
     size_t data_length = 0;
     hid_host_dev_params_t dev_params;
-    ESP_ERROR_CHECK(hid_host_device_get_params(hid_device_handle, &dev_params));
+    esp_err_t err = hid_host_device_get_params(hid_device_handle, &dev_params);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to get HID device params: %s", esp_err_to_name(err));
+        return;
+    }
 
     switch (event) {
     case HID_HOST_INTERFACE_EVENT_INPUT_REPORT:
-        ESP_ERROR_CHECK(hid_host_device_get_raw_input_report_data(hid_device_handle,
-                                                                  data,
-                                                                  64,
-                                                                  &data_length));
+        err = hid_host_device_get_raw_input_report_data(hid_device_handle,
+                                                        data,
+                                                        sizeof(data),
+                                                        &data_length);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Failed to get HID input report: %s", esp_err_to_name(err));
+            return;
+        }
 
         if (HID_SUBCLASS_BOOT_INTERFACE == dev_params.sub_class) {
             if (HID_PROTOCOL_KEYBOARD == dev_params.proto) {
@@ -320,7 +329,13 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
     {
         ESP_LOGI(TAG, "HID Device, protocol '%s' DISCONNECTED",
                  hid_proto_name_str[dev_params.proto]);
-        ESP_ERROR_CHECK(hid_host_device_close(hid_device_handle));
+        err = hid_host_device_close(hid_device_handle);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Failed to close HID device: %s", esp_err_to_name(err));
+        }
+        if (dev_params.proto == HID_PROTOCOL_KEYBOARD) {
+            resetKeyboardState();
+        }
        const HidEvent e{
             .proto =  static_cast<EProto>(dev_params.proto),
             .event = kDisconnected
@@ -329,7 +344,7 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
     }
         break;
     case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
-        ESP_LOGI(TAG, "HID Device, protocol '%s' TRANSFER_ERROR",
+        ESP_LOGW(TAG, "HID Device, protocol '%s' TRANSFER_ERROR",
                  hid_proto_name_str[dev_params.proto]);
         break;
     default:
@@ -351,8 +366,13 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
                            const hid_host_driver_event_t event,
                            void *arg)
 {
+    (void)arg;
     hid_host_dev_params_t dev_params;
-    ESP_ERROR_CHECK(hid_host_device_get_params(hid_device_handle, &dev_params));
+    esp_err_t err = hid_host_device_get_params(hid_device_handle, &dev_params);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to get HID device params: %s", esp_err_to_name(err));
+        return;
+    }
 
     switch (event) {
     case HID_HOST_DRIVER_EVENT_CONNECTED:
@@ -373,14 +393,29 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
         };
 
         if (dev_params.proto != HID_PROTOCOL_NONE) {
-            ESP_ERROR_CHECK(hid_host_device_open(hid_device_handle, &dev_config));
+            err = hid_host_device_open(hid_device_handle, &dev_config);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Failed to open HID device: %s", esp_err_to_name(err));
+                return;
+            }
             if (HID_SUBCLASS_BOOT_INTERFACE == dev_params.sub_class) {
-                ESP_ERROR_CHECK(hid_class_request_set_protocol(hid_device_handle, HID_REPORT_PROTOCOL_BOOT));
+                err = hid_class_request_set_protocol(hid_device_handle, HID_REPORT_PROTOCOL_BOOT);
+                if (err != ESP_OK) {
+                    ESP_LOGW(TAG, "Failed to set HID boot protocol: %s", esp_err_to_name(err));
+                }
                 if (HID_PROTOCOL_KEYBOARD == dev_params.proto) {
-                    ESP_ERROR_CHECK(hid_class_request_set_idle(hid_device_handle, 0, 0));
+                    err = hid_class_request_set_idle(hid_device_handle, 0, 0);
+                    if (err != ESP_OK) {
+                        ESP_LOGW(TAG, "Failed to set HID idle: %s", esp_err_to_name(err));
+                    }
                 }
             }
-            ESP_ERROR_CHECK(hid_host_device_start(hid_device_handle));
+            err = hid_host_device_start(hid_device_handle);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Failed to start HID device: %s", esp_err_to_name(err));
+                hid_host_device_close(hid_device_handle);
+                return;
+            }
         }
     }
         break;
@@ -405,24 +440,39 @@ void EspKeyboardDriver::usbLibTask() {
         .intr_flags = ESP_INTR_FLAG_LOWMED,
     };
 
-    ESP_ERROR_CHECK(usb_host_install(&host_config));
+    esp_err_t err = usb_host_install(&host_config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "usb_host_install failed: %s", esp_err_to_name(err));
+        vTaskDelete(NULL);
+        return;
+    }
     xTaskNotifyGive(g_evtTask); // notify the main event task
 
     while (true) {
         uint32_t event_flags;
-        usb_host_lib_handle_events(portMAX_DELAY, &event_flags);
+        err = usb_host_lib_handle_events(portMAX_DELAY, &event_flags);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "usb_host_lib_handle_events failed: %s", esp_err_to_name(err));
+            continue;
+        }
         // In this example, there is only one client registered
         // So, once we deregister the client, this call must succeed with ESP_OK
         if (event_flags & USB_HOST_LIB_EVENT_FLAGS_NO_CLIENTS) {
-            ESP_ERROR_CHECK(usb_host_device_free_all());
+            err = usb_host_device_free_all();
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "usb_host_device_free_all failed: %s", esp_err_to_name(err));
+            }
             break;
         }
     }
 
     ESP_LOGI(TAG, "USB shutdown");
     // Clean up USB Host
-    vTaskDelay(10); // Short delay to allow clients clean-up
-    ESP_ERROR_CHECK(usb_host_uninstall());
+    vTaskDelay(pdMS_TO_TICKS(10)); // Short delay to allow clients clean-up
+    err = usb_host_uninstall();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "usb_host_uninstall failed: %s", esp_err_to_name(err));
+    }
     vTaskDelete(NULL);
 }
 
@@ -453,7 +503,11 @@ void EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handl
     evt_queue.hid_host_device.arg = (void *)this; // pass this so the cb can call back in
 
     if (app_event_queue) {
-        xQueueSend(app_event_queue, &evt_queue, 0);
+        if (xQueueSend(app_event_queue, &evt_queue, 0) != pdPASS) {
+            ESP_LOGW(TAG, "Dropping HID host event (queue full)");
+        }
+    } else {
+        ESP_LOGW(TAG, "Dropping HID host event (queue not ready)");
     }
 }
 
@@ -461,6 +515,13 @@ int EspKeyboardDriver::eventLoop() {
     BaseType_t task_created;
     app_event_queue_t evt_queue;
     ESP_LOGI(TAG, "eventLoop");
+
+    // Create queue before starting USB/HID callbacks that may enqueue events.
+    app_event_queue = xQueueCreate(10, sizeof(app_event_queue_t));
+    if (app_event_queue == NULL) {
+        ESP_LOGE(TAG, "Failed to create HID event queue");
+        return 1;
+    }
 
     /*
     * Create usb_lib_task to:
@@ -472,10 +533,15 @@ int EspKeyboardDriver::eventLoop() {
                                            USB_EVTS_STACK_SIZE,
                                            this,
                                            2, NULL, 0);
-    assert(task_created == pdTRUE);
+    if (task_created != pdTRUE) {
+        ESP_LOGE(TAG, "Failed to create usb_events task");
+        vQueueDelete(app_event_queue);
+        app_event_queue = NULL;
+        return 1;
+    }
 
     // Wait for notification from usb_lib_task to proceed
-    ulTaskNotifyTake(false, 1000);
+    ulTaskNotifyTake(false, pdMS_TO_TICKS(1000));
 
     /*
     * HID host driver configuration
@@ -491,10 +557,13 @@ int EspKeyboardDriver::eventLoop() {
         .callback_arg = this
     };
 
-    ESP_ERROR_CHECK(hid_host_install(&hid_host_driver_config));
-
-    // Create queue
-    app_event_queue = xQueueCreate(10, sizeof(app_event_queue_t));
+    esp_err_t err = hid_host_install(&hid_host_driver_config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "hid_host_install failed: %s", esp_err_to_name(err));
+        vQueueDelete(app_event_queue);
+        app_event_queue = NULL;
+        return 1;
+    }
 
     ESP_LOGI(TAG, "Waiting for HID Device to be connected");
 
@@ -512,20 +581,26 @@ int EspKeyboardDriver::eventLoop() {
     // shutdown warning
     {
         usb_host_lib_info_t lib_info;
-        ESP_ERROR_CHECK(usb_host_lib_info(&lib_info));
-        if (lib_info.num_devices != 0)
+        err = usb_host_lib_info(&lib_info);
+        if (err == ESP_OK && lib_info.num_devices != 0)
         {
             ESP_LOGW(TAG, "Shutting down with devices still plugged in.");
             // Keep polling
+        } else if (err != ESP_OK) {
+            ESP_LOGW(TAG, "usb_host_lib_info failed: %s", esp_err_to_name(err));
         }
     }
 
     // shutdown
     ESP_LOGI(TAG, "HID Driver uninstall");
-    ESP_ERROR_CHECK(hid_host_uninstall());
+    err = hid_host_uninstall();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "hid_host_uninstall failed: %s", esp_err_to_name(err));
+    }
     // gpio_isr_handler_remove(APP_QUIT_PIN);
     xQueueReset(app_event_queue);
     vQueueDelete(app_event_queue);
+    app_event_queue = NULL;
     return 0; // ok for now
 }
 

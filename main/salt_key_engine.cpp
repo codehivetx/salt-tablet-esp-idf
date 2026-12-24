@@ -33,8 +33,6 @@ namespace salt
 
 /* Main char symbol for ENTER key */
 #define KEYBOARD_ENTER_MAIN_CHAR '\r'
-/* When set to 1 pressing ENTER will be extending with LineFeed during serial debug output */
-#define KEYBOARD_ENTER_LF_EXTEND 1
 /* When set to 1, numbers entered from the numeric keypad while ALT is pressed will be escaped */
 #define KEYBOARD_ENTER_ALT_ESCAPE 1
 
@@ -177,14 +175,15 @@ namespace salt
                 /**
                  * @brief HID Keyboard alt code process complete(Called when ALT is not pressed)
                  */
-                static inline void hid_keyboard_alt_code_process_complete(void)
+                static inline void hid_keyboard_alt_code_process_complete(Dispatcher<kchar> &dispatcher)
                 {
                     if (alt_code > 0)
                     {
                         alt_code = alt_code & 0xff;
                         if (is_ansi || alt_code == 0)
                         {
-                            char utf8_buffer[8] = {0};
+                            unsigned char utf8_buffer[8] = {0};
+                            size_t len = 0;
                             if (alt_code == 0)
                             {
                                 alt_code = 0x100;
@@ -192,19 +191,23 @@ namespace salt
                             // ANSI is processed as UTF8
                             if (alt_code <= 0x7F)
                             {
-                                utf8_buffer[0] = (char)alt_code;
+                                utf8_buffer[0] = static_cast<unsigned char>(alt_code);
+                                len = 1;
                             }
                             else
                             {
-                                utf8_buffer[0] = 0xC0 | ((alt_code >> 6) & 0x1F);
-                                utf8_buffer[1] = 0x80 | (alt_code & 0x3F);
+                                utf8_buffer[0] = static_cast<unsigned char>(0xC0 | ((alt_code >> 6) & 0x1F));
+                                utf8_buffer[1] = static_cast<unsigned char>(0x80 | (alt_code & 0x3F));
+                                len = 2;
                             }
-                            printf("%s", utf8_buffer);
-                            fflush(stdout);
+                            for (size_t i = 0; i < len; i++)
+                            {
+                                dispatcher.dispatch(static_cast<kchar>(utf8_buffer[i]));
+                            }
                         }
                         else
                         {
-                            // hid_keyboard_print_char(alt_code);
+                            dispatcher.dispatch(static_cast<kchar>(alt_code));
                         }
                         alt_code = 0;
                     }
@@ -255,6 +258,11 @@ namespace salt
 
                 int AsciiEngine::receive(const key_event_t &key_event)
                 {
+#if KEYBOARD_ENTER_ALT_ESCAPE
+                    if (!hid_keyboard_is_modifier_alt(key_event.modifier)) {
+                        hid_keyboard_alt_code_process_complete(kcharDispatcher);
+                    }
+#endif
                     if (key_event_t::key_state::KEY_STATE_PRESSED == key_event.state)
                     {
                         if(key_event.key_code == HID_KEY_UP) {
@@ -274,21 +282,14 @@ namespace salt
                         {
                             kchar k = (kchar)key_char;
                             ESP_LOGI(TAG, "Char: %c", k);
-                            kcharDispatcher.dispatch(k);
+                            return kcharDispatcher.dispatch(k);
                         }
-                        else
-                        {
-                            ESP_LOGI(TAG, "unfound key code %x mod %x", key_event.key_code, key_event.modifier);
-                            return 1;
-                        }
-                    }
-                    else
-                    {
-                        // TODO: keyup
-                        // ESP_LOGI(TAG, "unhandled key up");
+
+                        ESP_LOGD(TAG, "unhandled key code %x mod %x", key_event.key_code, key_event.modifier);
+                        return 1;
                     }
 
-                    return 2;
+                    return 0;
                 }
 
             }

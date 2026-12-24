@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 // callback type
-typedef void (*salt_485_recv_t)(const char * m, int len);
+typedef void (*salt_485_recv_t)(const char *m, int len);
 
 /**
  * main initializer
@@ -22,7 +22,6 @@ void salt_485_send(const char *msg, int len = -1);
 #else
 void salt_485_send(const char *msg, int len);
 #endif
-
 
 #ifdef __cplusplus
 }

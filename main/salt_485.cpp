@@ -11,29 +11,28 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
-#define ECHO_TEST_TXD (CONFIG_EXAMPLE_UART_TXD)
-#define ECHO_TEST_RXD (CONFIG_EXAMPLE_UART_RXD)
-#define ECHO_TEST_RTS (UART_PIN_NO_CHANGE)
-#define ECHO_TEST_CTS (UART_PIN_NO_CHANGE)
+#define SALT_UART_TXD (CONFIG_EXAMPLE_UART_TXD)
+#define SALT_UART_RXD (CONFIG_EXAMPLE_UART_RXD)
+#define SALT_UART_RTS (UART_PIN_NO_CHANGE)
+#define SALT_UART_CTS (UART_PIN_NO_CHANGE)
 
-#define ECHO_UART_PORT_NUM ((uart_port_t)CONFIG_EXAMPLE_UART_PORT_NUM)
-#define ECHO_UART_BAUD_RATE (CONFIG_EXAMPLE_UART_BAUD_RATE)
-// #define ECHO_TASK_STACK_SIZE (CONFIG_EXAMPLE_TASK_STACK_SIZE)
-#define ECHO_TASK_STACK_SIZE 1024*6
+#define SALT_UART_PORT_NUM ((uart_port_t)CONFIG_EXAMPLE_UART_PORT_NUM)
+#define SALT_UART_BAUD_RATE (CONFIG_EXAMPLE_UART_BAUD_RATE)
+#define SALT_UART_TASK_STACK_SIZE 1024 * 6
 
-#define BUF_SIZE (1024)
+#define SALT_UART_BUF_SIZE (1024)
 
 static const char *TAG = "salt_485";
 
-static salt_485_recv_t CALLBACK = nullptr;
+static salt_485_recv_t s_recv_callback = nullptr;
 
 extern "C" {
-static void echo_task(void *arg)
+static void uart_rx_task(void *arg)
 {
     (void)arg;
 
     uart_config_t uart_config = {
-        .baud_rate = ECHO_UART_BAUD_RATE,
+        .baud_rate = SALT_UART_BAUD_RATE,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -46,47 +45,69 @@ static void echo_task(void *arg)
     intr_alloc_flags = ESP_INTR_FLAG_IRAM;
 #endif
 
-    ESP_ERROR_CHECK(uart_driver_install(ECHO_UART_PORT_NUM, BUF_SIZE * 2, 0, 0, NULL, intr_alloc_flags));
-    ESP_ERROR_CHECK(uart_param_config(ECHO_UART_PORT_NUM, &uart_config));
-    ESP_ERROR_CHECK(uart_set_pin(ECHO_UART_PORT_NUM, ECHO_TEST_TXD, ECHO_TEST_RXD, ECHO_TEST_RTS, ECHO_TEST_CTS));
+    esp_err_t err = uart_driver_install(SALT_UART_PORT_NUM, SALT_UART_BUF_SIZE * 2, 0, 0, NULL, intr_alloc_flags);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "uart_driver_install failed: %s", esp_err_to_name(err));
+        vTaskDelete(NULL);
+        return;
+    }
+    err = uart_param_config(SALT_UART_PORT_NUM, &uart_config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "uart_param_config failed: %s", esp_err_to_name(err));
+        uart_driver_delete(SALT_UART_PORT_NUM);
+        vTaskDelete(NULL);
+        return;
+    }
+    err = uart_set_pin(SALT_UART_PORT_NUM, SALT_UART_TXD, SALT_UART_RXD, SALT_UART_RTS, SALT_UART_CTS);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "uart_set_pin failed: %s", esp_err_to_name(err));
+        uart_driver_delete(SALT_UART_PORT_NUM);
+        vTaskDelete(NULL);
+        return;
+    }
 
-    uint8_t *data = (uint8_t *)malloc(BUF_SIZE);
+    uint8_t *data = static_cast<uint8_t *>(malloc(SALT_UART_BUF_SIZE));
     if (data == NULL) {
         ESP_LOGE(TAG, "Failed to allocate UART buffer");
+        uart_driver_delete(SALT_UART_PORT_NUM);
         vTaskDelete(NULL);
         return;
     }
 
     while (1) {
-        int len = uart_read_bytes(ECHO_UART_PORT_NUM, data, BUF_SIZE - 1, 20 / portTICK_PERIOD_MS);
+        int len = uart_read_bytes(SALT_UART_PORT_NUM, data, SALT_UART_BUF_SIZE - 1, 20 / portTICK_PERIOD_MS);
         if (len > 0) {
             data[len] = '\0';
             ESP_LOGI(TAG, "Recv str: %s", (char *)data);
-            if (CALLBACK != nullptr) {
-                CALLBACK((const char *)data, len);
+            salt_485_recv_t cb = s_recv_callback;
+            if (cb != nullptr) {
+                cb((const char *)data, len);
             }
-            // data[0]++;
-            // uart_write_bytes(ECHO_UART_PORT_NUM, (const char *)data, len);
+        } else if (len < 0) {
+            ESP_LOGW(TAG, "uart_read_bytes failed: %d", len);
         }
     }
 }
 
 void salt_485_send(const char *msg, int len) {
+    if (msg == nullptr) {
+        return;
+    }
     if (len < 0) {
-        len = ::strlen(msg);
+        len = static_cast<int>(::strlen(msg));
     }
     ESP_LOGI(TAG, "Send str: %.*s", len, msg);
-    uart_write_bytes(ECHO_UART_PORT_NUM, msg, len);
+    uart_write_bytes(SALT_UART_PORT_NUM, msg, len);
 }
 
 }
 
 void salt_485_main(salt_485_recv_t cb)
 {
-    CALLBACK = cb;
-    ESP_LOGI(TAG, "Creating UART echo task");
-    BaseType_t ret = xTaskCreate(echo_task, "uart_echo_task", ECHO_TASK_STACK_SIZE, NULL, 10, NULL);
+    s_recv_callback = cb;
+    ESP_LOGI(TAG, "Creating UART RX task");
+    BaseType_t ret = xTaskCreate(uart_rx_task, "uart_rx_task", SALT_UART_TASK_STACK_SIZE, NULL, 10, NULL);
     if (ret != pdPASS) {
-        ESP_LOGE(TAG, "Failed to create UART echo task");
+        ESP_LOGE(TAG, "Failed to create UART RX task");
     }
 }
