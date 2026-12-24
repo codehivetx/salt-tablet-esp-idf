@@ -37,6 +37,10 @@
 #include "fonts/source_code_pro.h"
 
 #include <ghostty/vt.h>
+#include "esp_log.h"
+
+
+static const char *TAG = "salt_term";
 
 // TODO: fix
 #define DEBUGASSERT(x)
@@ -52,9 +56,15 @@ namespace salt
        TermInnards() :
        terminal(), createStatus(GHOSTTY_SUCCESS) {
          createStatus = ghostty_terminal_new(NULL, &terminal, 80, 24);
+         if (createStatus == GHOSTTY_SUCCESS) {
+          ESP_LOGI(TAG, "Ghostty new'd");
+         } else {
+          ESP_LOGE(TAG, "Err constructing ghostty");
+         }
        }
        ~TermInnards() {
         if (createStatus == GHOSTTY_SUCCESS) {
+          ESP_LOGI(TAG, "Ghostty free'd");
           ghostty_terminal_free(terminal);
         } // else: not alloc'd
        }
