@@ -1,7 +1,6 @@
 idf_component_register(
     SRCS
         "main.c"
-        "my_sleep.cpp"
         "salt_485.cpp"
         "salt_tab_main.cpp"
         "salt_term.cpp"

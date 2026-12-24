@@ -1,4 +1,7 @@
 #include "salt_tab_main.hpp"
+
+#include <string.h>
+
 #include "lvgl.h"
 #include "esp_log.h"
 #include "esp_lv_adapter.h"

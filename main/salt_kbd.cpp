@@ -435,10 +435,9 @@ extern "C" void usb_lib_task(void *arg)
 }
 
 void EspKeyboardDriver::usbLibTask() {
-    const usb_host_config_t host_config = {
-        .skip_phy_setup = false,
-        .intr_flags = ESP_INTR_FLAG_LOWMED,
-    };
+    usb_host_config_t host_config = {};
+    host_config.skip_phy_setup = false;
+    host_config.intr_flags = ESP_INTR_FLAG_LOWMED;
 
     esp_err_t err = usb_host_install(&host_config);
     if (err != ESP_OK) {

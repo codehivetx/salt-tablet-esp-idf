@@ -8,6 +8,7 @@
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
@@ -24,21 +25,43 @@
 
 static const char *TAG = "salt_485";
 
+static SemaphoreHandle_t s_recv_mutex = nullptr;
 static salt_485_recv_t s_recv_callback = nullptr;
+
+static void set_recv_callback(salt_485_recv_t cb)
+{
+    if (s_recv_mutex == nullptr) {
+        return;
+    }
+    xSemaphoreTake(s_recv_mutex, portMAX_DELAY);
+    s_recv_callback = cb;
+    xSemaphoreGive(s_recv_mutex);
+}
+
+static salt_485_recv_t get_recv_callback(void)
+{
+    salt_485_recv_t cb = nullptr;
+    if (s_recv_mutex == nullptr) {
+        return nullptr;
+    }
+    xSemaphoreTake(s_recv_mutex, portMAX_DELAY);
+    cb = s_recv_callback;
+    xSemaphoreGive(s_recv_mutex);
+    return cb;
+}
 
 extern "C" {
 static void uart_rx_task(void *arg)
 {
     (void)arg;
 
-    uart_config_t uart_config = {
-        .baud_rate = SALT_UART_BAUD_RATE,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .source_clk = UART_SCLK_DEFAULT,
-    };
+    uart_config_t uart_config = {};
+    uart_config.baud_rate = SALT_UART_BAUD_RATE;
+    uart_config.data_bits = UART_DATA_8_BITS;
+    uart_config.parity = UART_PARITY_DISABLE;
+    uart_config.stop_bits = UART_STOP_BITS_1;
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_DEFAULT;
     int intr_alloc_flags = 0;
 
 #if CONFIG_UART_ISR_IN_IRAM
@@ -79,7 +102,7 @@ static void uart_rx_task(void *arg)
         if (len > 0) {
             data[len] = '\0';
             ESP_LOGI(TAG, "Recv str: %s", (char *)data);
-            salt_485_recv_t cb = s_recv_callback;
+            salt_485_recv_t cb = get_recv_callback();
             if (cb != nullptr) {
                 cb((const char *)data, len);
             }
@@ -104,7 +127,14 @@ void salt_485_send(const char *msg, int len) {
 
 void salt_485_main(salt_485_recv_t cb)
 {
-    s_recv_callback = cb;
+    if (s_recv_mutex == nullptr) {
+        s_recv_mutex = xSemaphoreCreateMutex();
+        if (s_recv_mutex == nullptr) {
+            ESP_LOGE(TAG, "Failed to create UART recv mutex");
+            return;
+        }
+    }
+    set_recv_callback(cb);
     ESP_LOGI(TAG, "Creating UART RX task");
     BaseType_t ret = xTaskCreate(uart_rx_task, "uart_rx_task", SALT_UART_TASK_STACK_SIZE, NULL, 10, NULL);
     if (ret != pdPASS) {

@@ -163,6 +163,8 @@ namespace salt
     }
 
     SaltTerm::~SaltTerm() {
+      delete g_innards;
+      g_innards = nullptr;
     }
 
     /****************************************************************************
@@ -257,11 +259,7 @@ namespace salt
     void SaltTerm::set_on_screen(bool isOnScreen) {
       // hide the kb
       if (esp_lv_adapter_lock(-1) != ESP_OK) return;
-      if (isOnScreen) {
-        lv_obj_remove_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
-      } else {
-        lv_obj_add_flag(g_kb, LV_OBJ_FLAG_HIDDEN);
-      }
+      lv_obj_set_hidden(g_kb, !isOnScreen);
       esp_lv_adapter_unlock();
     }
 
@@ -327,23 +325,36 @@ namespace salt
 
     void SaltTerm::add_text(const char *buf)
     {
-      if (buf == nullptr)
+      if (buf == nullptr || g_output == nullptr)
+      {
         return;
-      if (g_output == nullptr)
-        return;
+      }
+
+      const size_t len = ::strlen(buf);
       constexpr size_t max_len = 1024;
-      char *buf2 = static_cast<char *>(lv_malloc(max_len + 1));
-      if (buf2 == nullptr)
+      char *chunk = static_cast<char *>(lv_malloc(max_len + 1));
+      if (chunk == nullptr)
       {
         return;
       }
-      lv_strlcpy(buf2, buf, max_len + 1);
-      remove_escape_codes(buf2, ::strlen(buf2));
-      if (buf2[0] != '\0')
+
+      for (size_t offset = 0; offset < len; offset += max_len)
       {
-        lv_textarea_add_text(g_output, buf2);
+        size_t n = len - offset;
+        if (n > max_len)
+        {
+          n = max_len;
+        }
+        ::memcpy(chunk, buf + offset, n);
+        chunk[n] = '\0';
+        remove_escape_codes(chunk, ::strlen(chunk));
+        if (chunk[0] != '\0')
+        {
+          lv_textarea_add_text(g_output, chunk);
+        }
       }
-      lv_free(buf2);
+
+      lv_free(chunk);
     }
 
     void SaltTerm::handle_output(const char *cmd, size_t len)
