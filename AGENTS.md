@@ -32,16 +32,18 @@ idf.py build
 
 - Ghostty: `2c854a1aa42c96ec484f136fdd38d060bd6a7683` (`ghostty-1.3.2-dev`, `minimum_zig_version = "0.16.0"`; parent of `vt-1.1.0`), checked out in `vendor/ghostty/ghostty` with `vendor/ghostty/include/ghostty/` synced from the same commit. The `vt-1.1.0` tag requires Zig 0.17.0 and is **not** compatible with the working 0.16.0 toolchain.
 - Zig: Espressif Zig fork `0.16.0-xtensa` prebuilt (kassane `zig-relsafe-*`), `-Doptimize=ReleaseSafe`, `-Dtarget=xtensa-freestanding-none`, `-Dcpu=esp32s3`.
-- Integration: Zig emits a **C-export object** `vendor/ghostty/lib/libghostty-vt.o` that `main/CMakeLists.txt` links directly via `target_link_libraries(${COMPONENT_LIB} INTERFACE ...)` — not a standalone static archive (`.a`).
+- Integration: Zig emits a **C-export object** `vendor/ghostty/lib/libghostty-vt.o` that `main/CMakeLists.txt` links directly via `target_link_libraries(${COMPONENT_LIB} INTERFACE ...)` — not a standalone static archive (`.a`). The `.o` is **vendored (tracked in git)**, so a fresh clone can run `idf.py build` without the Espressif Zig toolchain.
 - `idf.py build` succeeds; `build/salt_tablet_esp_idf.bin` is `0xb84e0` bytes.
 
-### Build the object
+### Rebuilding the object (optional)
+
+The vendored `lib/libghostty-vt.o` is ready to link. Rebuild it only when changing `vt-object/c_shim.zig`, the Ghostty pin, or the Zig toolchain:
 
 ```sh
 sh vendor/ghostty/build-libghostty-vt-esp32s3.sh
 ```
 
-The script verifies the Ghostty pin and the 0.16.0 Zig toolchain hash (unless `ZIG_ESP` points to a local zig), then invokes `vendor/ghostty/vt-object/build.zig` with isolated caches.
+The script verifies the Ghostty pin and the 0.16.0 Zig toolchain hash (unless `ZIG_ESP` points to a local zig), then invokes `vendor/ghostty/vt-object/build.zig` with isolated caches. Because the `.o` is tracked, an intentional regeneration must be committed.
 
 `vt-object/c_shim.zig` is a minimal C-ABI shim over the proven `ghostty-vt` Zig module exporting only `ghostty_terminal_new` and `ghostty_terminal_free` (the two symbols `main/salt_term.cpp` calls), matching `include/ghostty/vt/terminal.h`. It sets `link_libc = true` so `std.heap.c_allocator` is the default allocator under ESP-IDF, with a tiny panic handler and noop log sink to avoid pulling in `std.Io.Threaded`.
 
@@ -49,7 +51,7 @@ Why a shim instead of exporting Ghostty's full C API root (`src/lib_vt.zig`): un
 
 ### Verification gate
 
-After rebuilding the object, check it before relying on `idf.py build`:
+The vendored `.o` already passes this gate; rerun it after regenerating the object and before committing:
 
 ```sh
 NM=~/.espressif/tools/xtensa-esp-elf/esp-14.2.0_20260121/xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm
@@ -72,7 +74,7 @@ Vendored `libghostty-vt` build area for ESP32-S3 (Xtensa, freestanding).
 - `toolchain/` — local source-build toolchain area (gitignored but retained locally): `toolchain/src/zig-espressif-bootstrap/` (incl. `llvm/`), `toolchain/build/`, `toolchain/install/host/`. This bootstrap-built 0.17.0-xtensa Zig can `zig cc` Xtensa but fails Zig codegen (`LLVM failed to parse 'xtensa-unknown-unknown-unknown': Unable to find target for this triple`); keep as separate investigation.
 - `.zig-cache/` — isolated Zig caches (gitignored).
 - `include/ghostty/` — C headers consumed by `main/`; must match the pinned Ghostty commit.
-- `lib/` — build output directory; target artifact is `lib/libghostty-vt.o` (the old `lib/libghostty-vt.a` is link-incomplete).
+- `lib/` — contains the vendored `lib/libghostty-vt.o` linked by ESP-IDF (the old `lib/libghostty-vt.a` is link-incomplete and unused).
 
 ### Toolchain background
 
