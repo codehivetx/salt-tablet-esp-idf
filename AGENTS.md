@@ -1,3 +1,8 @@
+<!--
+  SPDX-FileCopyrightText: © 2026 Code Hive Tx, LLC
+  SPDX-License-Identifier: Apache-2.0
+-->
+
 # AGENTS.md
 
 ## Project
@@ -25,6 +30,25 @@ idf.py build
 - Plain `cmake --build build` fails unless that environment is active; the existing `build/` CMake cache contains machine-specific absolute paths.
 - No lint or typecheck scripts are configured in this repository.
 
+### also
+
+- Application sources under `main/` are mixed C (`.c`) and C++ (`.cpp`); headers use a `.hpp` suffix regardless of the implementation language.
+- C++ is supported by the ESP-IDF toolchain here, but functions shared with C sources need explicit C linkage. Wrap declarations in `my_sleep.hpp` / `salt_tab_main.hpp` with `#ifdef __cplusplus` / `extern "C"` guards; `extern` alone does not prevent name mangling. `app_main` must also be `extern "C"` if moved to a `.cpp` file.
+- Headers should contain declarations only. Do not define variables with static storage in a header.
+- Define a short log tag in each `.c` / `.cpp` file that logs: `static const char *TAG = "salt_tab";`. Do not use `__FILE__` for `ESP_LOGx` tags; it expands to a build-path-dependent full filename and clutters logs.
+- Use `ESP_ERROR_CHECK` for ESP-IDF init calls, and keep LVGL API access under `esp_lv_adapter_lock()` / `esp_lv_adapter_unlock()`.
+- Use LVGL 9 APIs (`lv_button_create`, `lv_obj_align`, `LV_ALIGN_BOTTOM_RIGHT`). `LV_ALIGN_OUT_*` values are only valid with `lv_obj_align_to()`, not `lv_obj_set_align()`.
+- `esp_lv_adapter_start()` runs `lv_timer_handler()` in its own worker task (12 KB stack here). Do not call `lv_timer_handler()` from the small `main` task; create UI under the adapter lock, unlock, and let `app_main` return.
+- Do not commit changes unless explicitly asked.
+
+## Subprojects
+
+- `melh-protocol/` is a standalone C++ CMake project, independent of the ESP-IDF build. Follow [`melh-protocol/AGENTS.md`](melh-protocol/AGENTS.md) when working in that directory.
+
+## Review guidance
+
+When reviewing changes, read the full modified files and check LVGL/adapter API usage against the headers in `managed_components/` before flagging an issue. Prefer concrete runtime scenarios over style preferences.
+
 ## ghostty
 
-This branch no longer contains ghostty.
+libghostty is no longer part of the esp32 side
