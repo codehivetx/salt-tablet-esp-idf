@@ -36,7 +36,6 @@
 
 #include "fonts/source_code_pro.h"
 
-#include <ghostty/vt.h>
 #include "esp_log.h"
 
 
@@ -53,26 +52,10 @@ namespace salt
 
     class TermInnards {
       public:
-       TermInnards() :
-       terminal(), createStatus(GHOSTTY_SUCCESS) {
-         createStatus = ghostty_terminal_new(NULL, &terminal, 80, 24);
-         if (createStatus == GHOSTTY_SUCCESS) {
-          ESP_LOGI(TAG, "Ghostty new'd");
-         } else {
-          ESP_LOGE(TAG, "Err constructing ghostty");
-         }
-       }
+       TermInnards(){}
        ~TermInnards() {
-        if (createStatus == GHOSTTY_SUCCESS) {
-          ESP_LOGI(TAG, "Ghostty free'd");
-          ghostty_terminal_free(terminal);
-        } // else: not alloc'd
        }
 
-       public:
-        // public for now
-         GhosttyTerminal terminal;
-         GhosttyResult createStatus;
     };
 
     /****************************************************************************
@@ -159,7 +142,6 @@ namespace salt
           g_terminal_style(),
           g_innards(new TermInnards())
     {
-      assert(g_innards->createStatus == GHOSTTY_SUCCESS);
     }
 
     SaltTerm::~SaltTerm() {
@@ -211,21 +193,20 @@ namespace salt
     }
 
     void SaltTerm::input(char c) {
-      ghostty_terminal_vt_write(g_innards->terminal, (const uint8_t*)&c, 1);
 
-      // // lock to serialize the text input
-      // // TODO: instead, use an RTOS queue, <https://www.freertos.org/Documentation/02-Kernel/02-Kernel-features/02-Queues-mutexes-and-semaphores/01-Queues>
-      // if (esp_lv_adapter_lock(-1) != ESP_OK) return;
+      // lock to serialize the text input
+      // TODO: instead, use an RTOS queue, <https://www.freertos.org/Documentation/02-Kernel/02-Kernel-features/02-Queues-mutexes-and-semaphores/01-Queues>
+      if (esp_lv_adapter_lock(-1) != ESP_OK) return;
 
-      // // if(c == '\r') {
-      // //   handle_enter();
-      // // } else if(c == '\b') {
-      // //   // handle_backspace(); // TODO: 
-      // //   lv_textarea_delete_char(g_input);
-      // // } else {
-      // //   lv_textarea_add_char(g_input, c);
-      // // }
-      // esp_lv_adapter_unlock();
+      if(c == '\r') {
+        handle_enter();
+      } else if(c == '\b') {
+        // handle_backspace(); // TODO: 
+        lv_textarea_delete_char(g_input);
+      } else {
+        lv_textarea_add_char(g_input, c);
+      }
+      esp_lv_adapter_unlock();
     }
 
     void SaltTerm::input(lv_event_t *e)

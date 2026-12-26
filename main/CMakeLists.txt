@@ -10,8 +10,7 @@ idf_component_register(
         "fonts/source_code_pro_14.c"
     INCLUDE_DIRS
         "."
-        "../components"
-        "../vendor/ghostty/include")
+        "../components")
 
 idf_build_get_property(build_components BUILD_COMPONENTS)
 if("lvgl" IN_LIST build_components)
@@ -24,7 +23,3 @@ if(lvgl_lib)
     target_compile_options(${lvgl_lib} PRIVATE -Wno-format)
 endif()
 
-# libghostty-vt C-ABI shim object (built by vendor/ghostty/build-libghostty-vt-esp32s3.sh).
-# Linked directly rather than as a standalone static archive, which is not
-# link-complete on Xtensa.
-target_link_libraries(${COMPONENT_LIB} INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../vendor/ghostty/lib/libghostty-vt.o")

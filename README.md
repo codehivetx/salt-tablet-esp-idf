@@ -31,5 +31,3 @@ originally from <https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7.git>
 Other portions by Lup Yuen Lee, from <https://github.com/lupyuen/lvglterm> 
 
 Source Code Pro is [OFL 1.1](./main/fonts/OFL.txt)
-
-Ghostty is [MIT](./vendor/ghostty/LICENSE)
