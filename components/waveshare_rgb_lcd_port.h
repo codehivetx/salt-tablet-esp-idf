@@ -11,7 +11,9 @@
 #include "esp_lcd_touch.h"
 #include "esp_lv_adapter.h"
 
+#ifndef CONFIG_EXAMPLE_LCD_TOUCH_CONTROLLER_GT911
 #define CONFIG_EXAMPLE_LCD_TOUCH_CONTROLLER_GT911 1
+#endif
 
 #define I2C_MASTER_SCL_IO           9
 #define I2C_MASTER_SDA_IO           8
