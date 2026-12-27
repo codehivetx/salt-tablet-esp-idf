@@ -13,6 +13,28 @@ Work in progress.
 
 - made for [ESP-IDF](https://docs.waveshare.com/ESP32-ESP-IDF-Tutorials) v5.x
 
+## Linting
+
+This project uses **clang-format** and **clang-tidy** for C++ style/format and static analysis.
+
+Run the provided `lint.sh` script:
+
+```sh
+# Dry-run format check (no modifications)
+./lint.sh check
+
+# Fix formatting violations automatically
+./lint.sh fix
+
+# Run clang-tidy static analysis
+./lint.sh tidy
+
+# Quiet mode (exit non-zero on errors)
+./lint.sh tidy-check
+```
+
+For detailed configuration, see [LINTING.md](./LINTING.md).
+
 ## Author
 
 Steven R. Loomis <https://srl295.github.io>

@@ -1,0 +1,37 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: None
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+BraceWrapping: {
+    AfterClass: true,
+    AfterControlStatement: true,
+    BeforeCatch: false,
+    BeforeElse: false,
+    AfterCaseLabel: false,
+    IndentBraces: false,
+}
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+BreakStringLiterals: false
+ContainerLiterals:
+  - std::array
+  - std::bitset
+  - std::deque
+  - std::forward_list
+  - std::list
+  - std::queue
+  - std::set
+  - std::stack
+  - std::vector
+  - std::unique_ptr
+  - std::unordered_map
+  - std::unordered_set
+  - std::variant
+  - std::weak_ptr
+EmptyLineBeforeBrace: false
+EmptyLines: 0
+EmptyLineAfterSwitchLabel: true

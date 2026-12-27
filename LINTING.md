@@ -31,7 +31,7 @@ export IDF_PATH=${HOME}/.espressif/python_env/idf5.x_py3.x_env  # adjust path
 export PATH="$PATH:$IDF_PATH/bin"
 
 # Install clang and lldb (for clang-tidy)
-brew install llvm@18    # or match ESP-IDF’s LLVM version
+brew install llvm@18    # or match ESP-IDF's LLVM version
 ```
 
 ### Build first (needed for `compile_commands.json`)
@@ -110,7 +110,7 @@ If that passes, apply the format:
 
 ```sh
 clang-format -i \
-  main/*.c main/*.cpp main/*.h main/*.hpp components/waveshare_rgb_lcd_port.c components/ware_red_port.h
+  main/*.c main/*.cpp main/*.h main/*.hpp components/ware_red_port.h
 ```
 
 ---
@@ -222,9 +222,9 @@ steps:
 2. Fix formatting violations incrementally (one change, one commit).
 3. Once formatting is stable, enable `clang-tidy` with the conservative check list above.
 4. Address clang-tidy warnings as you go—prioritize:
-   - `bugprone-*` (use-after-return, array-bounds, etc.)
-   - `performance*` (only if they’re relevant to embedded)
-   - `readability-` that affects maintainability (e.g., misleading-indentation)
+    - `bugprone-*` (use-after-return, array-bounds, etc.)
+    - `performance*` (only if they're relevant to embedded)
+    - `readability-` that affects maintainability (e.g., misleading-indentation)
 5. Gradually tighten settings as you gain confidence (e.g., enable specific `modernize-*` checks).
 6. Add CI job once local linting is stable.
 
@@ -235,4 +235,4 @@ steps:
 - Do **not** format or lint generated files: `build/`, `sdkconfig*`, `managed_components/*`.
 - The Xtensa toolchain in `compile_commands.json` may produce extra warnings; the setup strips LLVM flags (`.clangd`) but you might need similar filtering for clang-tidy.
 - Vendor code (`vendor/ghostty/include`, `vendor/ghostty/zig-esp-toolchain/`) should **not** be linted.
-- LVGL and ESP-IDF deprecation warnings are compiler diagnostics; they’re not “clang-tidy bugs,” so they don’t auto-fix themselves.
+- LVGL and ESP-IDF deprecation warnings are compiler diagnostics; they're not "clang-tidy bugs," so they don't auto-fix themselves.
