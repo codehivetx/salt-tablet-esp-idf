@@ -1,0 +1,11 @@
+idf_component_register(
+    SRCS 
+        "src/waveshare_rgb_lcd_port.c"
+    INCLUDE_DIRS 
+        "include"
+    REQUIRES
+        esp_lcd
+        esp_lcd_touch
+        esp_lvgl_adapter
+        esp_lcd_touch_gt911
+)

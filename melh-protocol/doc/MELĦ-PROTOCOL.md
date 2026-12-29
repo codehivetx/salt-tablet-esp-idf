@@ -29,7 +29,7 @@ Melħ packets start with
 
 00: `12 48 1F CA 01 00 00 00    ss ss ss ss cc cc cc cc`
 
-- this indicates verrsion 1.0.0.0 of the protocol
+- this indicates version 1.0.0.0 of the protocol
 - during experimentation, the minor (last bits) may change, systems will reject on any mismatch
 - ss is the size of the packet total (including header)
 - cc is the checksum (may be CRC-16 to start)
@@ -58,7 +58,7 @@ Melħ packets start with
  (if equal to rr, then nothing was received out of order)
   `recv-ooo`
 
-50: `SS SS 00 00 00 00 00 00    DD DD 00 00 00 00 00 00`
+50: `SS SS DD DD 00 00 00 00    00 00 00 00 00 00 00 00`
 
 - source and dest port numbers
 
@@ -99,12 +99,13 @@ Melħ packets start with
 
 ## Ports and Stream Addresses
 
-- a port is a 16 bit value, with 0xFFFF meaning unknown and 0x0000 used for special operations.
-- a port number is specific to one side (one client or server)
+- a port is a 16 bit value, with 0x0000 meaning unknown, 0x0001 used for control, and 0xFFFF reserved for wildcard use. 
+  Thus the normal port numbers in practice will be 0x0002-0xFFFE inclusive. 
+- a port number is a slot, specific to one side (one client or server)
 - other than port 0, Melħ entities do not typically "listen" on a specific port number. (i.e. port 80 http).  rather, a port is only used as a dynamically allocated slot.
 - a stream address consists of a port number on both sides, so for example (with C and S being client and server): `C1234-S5678` meaning port 1234 on the client, and port 5678 on the server.
 - one could even say `C1234` == `S5678` because these port numbers won't be reused with any other combination until that stream is closed.
-- The special stream, `C0-S0` is pre-opened and is used for control.
+- The special stream, `C1-S1` is pre-opened and is used for control.
 
 ## Streams
 
@@ -122,7 +123,7 @@ Melħ packets start with
 - TODO: for now, we fail if we hit max seq! 
 - The sequence number is global to the c/s pair.
 - When a 'close' message is sent, the stream is closed by both sides.
-- Stream 0 is never closed.
+- Stream 1 (control) is never closed.
 
 ### Stream pseudo-code
 
@@ -209,6 +210,12 @@ These messages are not sent in the stream, but are unreliable control messages.
 - int32 err code - 0 on all-ok.  high bit: 1 for error (0x80000000) (rest is an error code). If high bit is 0, low bits are a bitfield of warnings.
 - string str (operand, 0 terminated - or 00 byte)
 
+## Apps
+
+Some apps envisioned include:
+
+- `/app/salt/serial` - serial data (e.g. VT100 terminal stream) access to Salt
+- `/app/salt/rtty` - remote terminal (derived from libghostty refresh) access to Salt
 
 ## History
 
