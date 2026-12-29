@@ -47,6 +47,8 @@ Nothing that special:
 - USB keybaord attached to the USB port
 - RS485 jack used
 
+![blurry picture of a 7" screen attached to a keyboard and other wires](./salt.png)
+
 ## License
 
 Apache-2.0, see [LICENSE](./LICENSE)
