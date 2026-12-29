@@ -18,22 +18,19 @@ Work in progress.
 
 ## Linting
 
-This project uses **clang-format** and **clang-tidy** for C++ style/format and static analysis.
+This project uses **clang-format** to check C++ formatting.
 
 Run the provided `lint.sh` script:
 
 ```sh
-# Dry-run format check (no modifications)
+# Dry-run format check (no modifications) - checks all projects
 ./lint.sh check
 
-# Fix formatting violations automatically
+# Fix formatting violations in main ESP-IDF project only
 ./lint.sh fix
 
-# Run clang-tidy static analysis
-./lint.sh tidy
-
-# Quiet mode (exit non-zero on errors)
-./lint.sh tidy-check
+# Check melh-protocol subproject only
+./lint.sh sub-check
 ```
 
 For detailed configuration, see [LINTING.md](./LINTING.md).
