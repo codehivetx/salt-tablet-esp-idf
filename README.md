@@ -39,9 +39,13 @@ For detailed configuration, see [LINTING.md](./LINTING.md).
 
 Steven R. Loomis <https://srl295.github.io>
 
-## Device
+## Hardware
 
-- See: <https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7.git>
+Nothing that special:
+
+- Device: <https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7.git>
+- USB keybaord attached to the USB port
+- RS485 jack used
 
 ## License
 
