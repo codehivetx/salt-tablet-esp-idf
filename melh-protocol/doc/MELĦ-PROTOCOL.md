@@ -29,7 +29,7 @@ Melħ packets start with
 
 00: `12 48 1F CA 01 00 00 00    ss ss ss ss cc cc cc cc`
 
-- this indicates verrsion 1.0.0.0 of the protocol
+- this indicates version 1.0.0.0 of the protocol
 - during experimentation, the minor (last bits) may change, systems will reject on any mismatch
 - ss is the size of the packet total (including header)
 - cc is the checksum (may be CRC-16 to start)
@@ -58,7 +58,7 @@ Melħ packets start with
  (if equal to rr, then nothing was received out of order)
   `recv-ooo`
 
-50: `SS SS 00 00 00 00 00 00    DD DD 00 00 00 00 00 00`
+50: `SS SS DD DD 00 00 00 00    00 00 00 00 00 00 00 00`
 
 - source and dest port numbers
 

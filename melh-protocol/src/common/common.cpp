@@ -2,3 +2,5 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Implementation of shared melh protocol code.
+
+#include "melh/common/melh_common.hpp"
