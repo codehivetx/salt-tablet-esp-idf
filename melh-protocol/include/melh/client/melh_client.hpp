@@ -9,11 +9,7 @@
 #define MELH_CLIENT_HPP
 
 namespace melh {
-namespace client {
-
-
-    
-}
-}
+namespace client {}
+} // namespace melh
 
 #endif

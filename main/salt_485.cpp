@@ -28,8 +28,7 @@ static const char *TAG = "salt_485";
 static SemaphoreHandle_t s_recv_mutex = nullptr;
 static salt_485_recv_t s_recv_callback = nullptr;
 
-static void set_recv_callback(salt_485_recv_t cb)
-{
+static void set_recv_callback(salt_485_recv_t cb) {
     if (s_recv_mutex == nullptr) {
         return;
     }
@@ -38,8 +37,7 @@ static void set_recv_callback(salt_485_recv_t cb)
     xSemaphoreGive(s_recv_mutex);
 }
 
-static salt_485_recv_t get_recv_callback(void)
-{
+static salt_485_recv_t get_recv_callback(void) {
     salt_485_recv_t cb = nullptr;
     if (s_recv_mutex == nullptr) {
         return nullptr;
@@ -51,8 +49,7 @@ static salt_485_recv_t get_recv_callback(void)
 }
 
 extern "C" {
-static void uart_rx_task(void *arg)
-{
+static void uart_rx_task(void *arg) {
     (void)arg;
 
     uart_config_t uart_config = {};
@@ -68,7 +65,8 @@ static void uart_rx_task(void *arg)
     intr_alloc_flags = ESP_INTR_FLAG_IRAM;
 #endif
 
-    esp_err_t err = uart_driver_install(SALT_UART_PORT_NUM, SALT_UART_BUF_SIZE * 2, 0, 0, NULL, intr_alloc_flags);
+    esp_err_t err = uart_driver_install(SALT_UART_PORT_NUM, SALT_UART_BUF_SIZE * 2, 0, 0, NULL,
+                                        intr_alloc_flags);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "uart_driver_install failed: %s", esp_err_to_name(err));
         vTaskDelete(NULL);
@@ -81,7 +79,8 @@ static void uart_rx_task(void *arg)
         vTaskDelete(NULL);
         return;
     }
-    err = uart_set_pin(SALT_UART_PORT_NUM, SALT_UART_TXD, SALT_UART_RXD, SALT_UART_RTS, SALT_UART_CTS);
+    err = uart_set_pin(SALT_UART_PORT_NUM, SALT_UART_TXD, SALT_UART_RXD, SALT_UART_RTS,
+                       SALT_UART_CTS);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "uart_set_pin failed: %s", esp_err_to_name(err));
         uart_driver_delete(SALT_UART_PORT_NUM);
@@ -98,7 +97,8 @@ static void uart_rx_task(void *arg)
     }
 
     while (1) {
-        int len = uart_read_bytes(SALT_UART_PORT_NUM, data, SALT_UART_BUF_SIZE - 1, 20 / portTICK_PERIOD_MS);
+        int len = uart_read_bytes(SALT_UART_PORT_NUM, data, SALT_UART_BUF_SIZE - 1,
+                                  20 / portTICK_PERIOD_MS);
         if (len > 0) {
             data[len] = '\0';
             ESP_LOGI(TAG, "Recv str: %s", (char *)data);
@@ -122,11 +122,9 @@ void salt_485_send(const char *msg, int len) {
     ESP_LOGI(TAG, "Send str: %.*s", len, msg);
     uart_write_bytes(SALT_UART_PORT_NUM, msg, len);
 }
-
 }
 
-void salt_485_main(salt_485_recv_t cb)
-{
+void salt_485_main(salt_485_recv_t cb) {
     if (s_recv_mutex == nullptr) {
         s_recv_mutex = xSemaphoreCreateMutex();
         if (s_recv_mutex == nullptr) {
@@ -136,7 +134,8 @@ void salt_485_main(salt_485_recv_t cb)
     }
     set_recv_callback(cb);
     ESP_LOGI(TAG, "Creating UART RX task");
-    BaseType_t ret = xTaskCreate(uart_rx_task, "uart_rx_task", SALT_UART_TASK_STACK_SIZE, NULL, 10, NULL);
+    BaseType_t ret =
+        xTaskCreate(uart_rx_task, "uart_rx_task", SALT_UART_TASK_STACK_SIZE, NULL, 10, NULL);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create UART RX task");
     }

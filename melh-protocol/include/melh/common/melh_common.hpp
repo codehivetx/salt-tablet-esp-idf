@@ -10,8 +10,6 @@
 
 namespace melh {
 
-
-    
 namespace common {
 
 // // these identify a melh packet
@@ -29,17 +27,15 @@ constexpr uint32_t MELH_DATA = 0x12481fca;
 
 typedef uint32_t Guid;
 
-
-constexpr Guid ZERO_GUID   = 0x00000000;
+constexpr Guid ZERO_GUID = 0x00000000;
 constexpr Guid SOURCE_GUID = 0x00000011;
 constexpr Guid CLIENT_GUID = 0x000000CC;
-
 
 constexpr uint32_t MELH_VERS = 0x01000000;
 
 typedef unsigned char PacketType;
 
-static_assert(sizeof(PacketType)== 1, "PacketType needs to be 1 byte");
+static_assert(sizeof(PacketType) == 1, "PacketType needs to be 1 byte");
 
 typedef uint32_t PacketOperand;
 typedef uint16_t PacketCount;
@@ -47,35 +43,36 @@ typedef uint16_t PacketCount;
 typedef uint16_t PortNum;
 
 struct PacketHeader {
-    // = =MELH_DATA
-    uint32_t melh_data;
-    // == MELH_VERS
-    uint32_t melh_vers;
+  // = =MELH_DATA
+  uint32_t melh_data;
+  // == MELH_VERS
+  uint32_t melh_vers;
 
-    // total size of this packet
-    uint16_t totalSize;
-    // packet checksum - high 32 bits are zero
-    // Guid sourceZeroGuid;
-    // low 32 bits of source
-    Guid sourceGuid;
-    // packet checksum - high 32 bits are zero
-    // Guid targetZeroGuid;
-    // low 32 bits of target
-    Guid targetGuid;
-    PacketType packetType;
-    PacketOperand packetOperand;
-    PacketCount sendMax;
-    PacketCount sendAck;
-    PacketCount recvMax;
-    PacketCount recvOoo;
-    PortNum srcPort;
-    PortNum destPort;
-    uint8_t pad[8];
+  // total size of this packet
+  uint16_t totalSize;
+  // packet checksum - high 32 bits are zero
+  // Guid sourceZeroGuid;
+  // low 32 bits of source
+  Guid sourceGuid;
+  // packet checksum - high 32 bits are zero
+  // Guid targetZeroGuid;
+  // low 32 bits of target
+  Guid targetGuid;
+  PacketType packetType;
+  PacketOperand packetOperand;
+  PacketCount sendMax;
+  PacketCount sendAck;
+  PacketCount recvMax;
+  PacketCount recvOoo;
+  PortNum srcPort;
+  PortNum destPort;
+  uint8_t pad[8];
 };
 
-static_assert(sizeof(PacketHeader) == 48, "Expect PacketHeader to be exactly 64 bytes");
+static_assert(sizeof(PacketHeader) == 48,
+              "Expect PacketHeader to be exactly 64 bytes");
 
-}
-}
+} // namespace common
+} // namespace melh
 
 #endif

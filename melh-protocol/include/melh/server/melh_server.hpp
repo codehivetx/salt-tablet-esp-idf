@@ -9,11 +9,7 @@
 #define MELH_SERVER_HPP
 
 namespace melh {
-namespace server {
-
-
-    
-}
-}
+namespace server {}
+} // namespace melh
 
 #endif // MELH_SERVER_HPP

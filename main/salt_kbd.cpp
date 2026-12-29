@@ -4,23 +4,22 @@
  * SPDX-License-Identifier: Unlicense OR CC0-1.0
  */
 
-// Originally from https://github.com/espressif/esp-idf/blob/master/examples/peripherals/usb/host/hid/main/hid_host_example.c
+// Originally from
+// https://github.com/espressif/esp-idf/blob/master/examples/peripherals/usb/host/hid/main/hid_host_example.c
 
-
-
-#include <stdio.h>
-#include <stdbool.h>
-#include <string.h>
-#include <unistd.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/event_groups.h"
-#include "freertos/queue.h"
+#include "driver/gpio.h"
+#include "errno.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 #include "usb/usb_host.h"
-#include "errno.h"
-#include "driver/gpio.h"
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "usb/hid_host.h"
 #include "usb/hid_usage_keyboard.h"
@@ -37,7 +36,7 @@ constexpr auto USB_EVTS_STACK_SIZE = 4096;
 constexpr auto USB_EVT_STACK_SIZE = 4096;
 
 class EspKeyboardDriver : public KeyboardDriver {
-public:
+  public:
     int start() override;
     int stop() override;
     EspKeyboardDriver();
@@ -46,20 +45,19 @@ public:
 
     // called by callbacks. public here just for simplified linkage.
     void deviceCallback(hid_host_device_handle_t hid_device_handle,
-                              const hid_host_driver_event_t event);
+                        const hid_host_driver_event_t event);
 
     void hid_host_device_event(hid_host_device_handle_t hid_device_handle,
-                               const hid_host_driver_event_t event,
-                               void *arg);
-                               
+                               const hid_host_driver_event_t event, void *arg);
+
     void hostInterface(hid_host_device_handle_t hid_device_handle,
-                                 const hid_host_interface_event_t event);
+                       const hid_host_interface_event_t event);
 
     void usbLibTask();
 
     void hid_host_keyboard_report_callback(const uint8_t *const data, const int length);
 
-private:
+  private:
     void resetKeyboardState();
 
     QueueHandle_t app_event_queue = NULL;
@@ -68,22 +66,16 @@ private:
     uint8_t prev_keys[HID_KEYBOARD_KEY_MAX] = {0};
 };
 
-extern "C"
-{
-    static void event_task(void *arg)
-    {
-        ((EspKeyboardDriver *)arg)->eventLoop();
-    }
+extern "C" {
+static void event_task(void *arg) { ((EspKeyboardDriver *)arg)->eventLoop(); }
 }
 
-EspKeyboardDriver::EspKeyboardDriver() {
-    ESP_LOGI(TAG, "constructed EspKeyboardDriver");
-
-}
+EspKeyboardDriver::EspKeyboardDriver() { ESP_LOGI(TAG, "constructed EspKeyboardDriver"); }
 
 int EspKeyboardDriver::start() {
     ESP_LOGI(TAG, "Creating usb event loop task");
-    BaseType_t ret = xTaskCreate(event_task, "usb_evt_loop", USB_EVT_STACK_SIZE, (void*)this, 2, &g_evtTask);
+    BaseType_t ret =
+        xTaskCreate(event_task, "usb_evt_loop", USB_EVT_STACK_SIZE, (void *)this, 2, &g_evtTask);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create usb event loop task");
         return 1;
@@ -99,7 +91,6 @@ int EspKeyboardDriver::stop() {
     return 0; // for now, always succeed
 }
 
-
 /**
  * @brief APP event group
  *
@@ -107,12 +98,10 @@ int EspKeyboardDriver::stop() {
  * event by application event group.
  * In this example we have two event groups:
  * APP_EVENT            - General event, which is APP_QUIT_PIN press event (Generally, it is IO0).
- * APP_EVENT_HID_HOST   - HID Host Driver event, such as device connection/disconnection or input report.
+ * APP_EVENT_HID_HOST   - HID Host Driver event, such as device connection/disconnection or input
+ * report.
  */
-typedef enum {
-    APP_EVENT = 0,
-    APP_EVENT_HID_HOST
-} app_event_group_t;
+typedef enum { APP_EVENT = 0, APP_EVENT_HID_HOST } app_event_group_t;
 
 /**
  * @brief APP event queue
@@ -132,20 +121,14 @@ typedef struct {
 /**
  * @brief HID Protocol string names
  */
-static const char *hid_proto_name_str[] = {
-    "NONE",
-    "KEYBOARD",
-    "MOUSE"
-};
-
+static const char *hid_proto_name_str[] = {"NONE", "KEYBOARD", "MOUSE"};
 
 /**
  * @brief Makes new line depending on report output protocol type
  *
  * @param[in] proto Current protocol to output
  */
-static void hid_print_new_device_report_header(hid_protocol_t proto)
-{
+static void hid_print_new_device_report_header(hid_protocol_t proto) {
     static hid_protocol_t prev_proto_output = (hid_protocol_t)-1;
 
     if (prev_proto_output != proto) {
@@ -169,24 +152,16 @@ static void hid_print_new_device_report_header(hid_protocol_t proto)
  * @param[in] key       Key scancode to search
  * @param[in] length    Size of the source buffer
  */
-static inline bool key_found(const uint8_t *const src,
-                             uint8_t key,
-                             unsigned int length)
-{
-    for (unsigned int i = 0; i < length; i++)
-    {
-        if (src[i] == key)
-        {
+static inline bool key_found(const uint8_t *const src, uint8_t key, unsigned int length) {
+    for (unsigned int i = 0; i < length; i++) {
+        if (src[i] == key) {
             return true;
         }
     }
     return false;
 }
 
-void EspKeyboardDriver::resetKeyboardState()
-{
-    memset(prev_keys, 0, sizeof(prev_keys));
-}
+void EspKeyboardDriver::resetKeyboardState() { memset(prev_keys, 0, sizeof(prev_keys)); }
 
 /**
  * @brief USB HID Host Keyboard Interface report callback handler
@@ -194,8 +169,8 @@ void EspKeyboardDriver::resetKeyboardState()
  * @param[in] data    Pointer to input report data buffer
  * @param[in] length  Length of input report data buffer
  */
-void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const data, const int length)
-{
+void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const data,
+                                                          const int length) {
     hid_keyboard_input_report_boot_t *kb_report = (hid_keyboard_input_report_boot_t *)data;
 
     if (length < sizeof(hid_keyboard_input_report_boot_t)) {
@@ -208,7 +183,7 @@ void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const d
 
         // key has been released verification
         if (prev_keys[i] > HID_KEY_ERROR_UNDEFINED &&
-                !key_found(kb_report->key, prev_keys[i], HID_KEYBOARD_KEY_MAX)) {
+            !key_found(kb_report->key, prev_keys[i], HID_KEYBOARD_KEY_MAX)) {
             key_event.key_code = prev_keys[i];
             key_event.modifier = kb_report->modifier.val;
             key_event.state = key_event_t::key_state::KEY_STATE_RELEASED;
@@ -217,7 +192,7 @@ void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const d
 
         // key has been pressed verification
         if (kb_report->key[i] > HID_KEY_ERROR_UNDEFINED &&
-                !key_found(prev_keys, kb_report->key[i], HID_KEYBOARD_KEY_MAX)) {
+            !key_found(prev_keys, kb_report->key[i], HID_KEYBOARD_KEY_MAX)) {
             key_event.key_code = kb_report->key[i];
             key_event.modifier = kb_report->modifier.val;
             key_event.state = key_event_t::key_state::KEY_STATE_PRESSED;
@@ -233,11 +208,10 @@ void EspKeyboardDriver::hid_host_keyboard_report_callback(const uint8_t *const d
  *
  * @param[in] data    Pointer to input report data buffer
  * @param[in] length  Length of input report data buffer
- * 
+ *
  * TODO: still a static.
  */
-static void hid_host_mouse_report_callback(const uint8_t *const data, const int length)
-{
+static void hid_host_mouse_report_callback(const uint8_t *const data, const int length) {
     hid_mouse_input_report_boot_t *mouse_report = (hid_mouse_input_report_boot_t *)data;
 
     if (length < sizeof(hid_mouse_input_report_boot_t)) {
@@ -253,9 +227,7 @@ static void hid_host_mouse_report_callback(const uint8_t *const data, const int 
 
     hid_print_new_device_report_header(HID_PROTOCOL_MOUSE);
 
-    printf("X: %06d\tY: %06d\t|%c|%c|\r",
-           x_pos, y_pos,
-           (mouse_report->buttons.button1 ? 'o' : ' '),
+    printf("X: %06d\tY: %06d\t|%c|%c|\r", x_pos, y_pos, (mouse_report->buttons.button1 ? 'o' : ' '),
            (mouse_report->buttons.button2 ? 'o' : ' '));
     fflush(stdout);
 }
@@ -268,8 +240,7 @@ static void hid_host_mouse_report_callback(const uint8_t *const data, const int 
  * @param[in] data    Pointer to input report data buffer
  * @param[in] length  Length of input report data buffer
  */
-static void hid_host_generic_report_callback(const uint8_t *const data, const int length)
-{
+static void hid_host_generic_report_callback(const uint8_t *const data, const int length) {
     hid_print_new_device_report_header(HID_PROTOCOL_NONE);
     for (int i = 0; i < length; i++) {
         printf("%02X", data[i]);
@@ -285,16 +256,13 @@ static void hid_host_generic_report_callback(const uint8_t *const data, const in
  * @param[in] arg                Pointer to arguments, does not used
  */
 extern "C" void hid_host_interface_callback(hid_host_device_handle_t hid_device_handle,
-                                 const hid_host_interface_event_t event,
-                                 void *arg)
-{
-    ((EspKeyboardDriver*)arg) -> hostInterface(hid_device_handle, event);
-
+                                            const hid_host_interface_event_t event, void *arg) {
+    ((EspKeyboardDriver *)arg)->hostInterface(hid_device_handle, event);
 }
 
 void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle,
-                                 const hid_host_interface_event_t event) {
-    uint8_t data[64] = { 0 };
+                                      const hid_host_interface_event_t event) {
+    uint8_t data[64] = {0};
     size_t data_length = 0;
     hid_host_dev_params_t dev_params;
     esp_err_t err = hid_host_device_get_params(hid_device_handle, &dev_params);
@@ -305,9 +273,7 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
 
     switch (event) {
     case HID_HOST_INTERFACE_EVENT_INPUT_REPORT:
-        err = hid_host_device_get_raw_input_report_data(hid_device_handle,
-                                                        data,
-                                                        sizeof(data),
+        err = hid_host_device_get_raw_input_report_data(hid_device_handle, data, sizeof(data),
                                                         &data_length);
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Failed to get HID input report: %s", esp_err_to_name(err));
@@ -325,8 +291,7 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
         }
 
         break;
-    case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
-    {
+    case HID_HOST_INTERFACE_EVENT_DISCONNECTED: {
         ESP_LOGI(TAG, "HID Device, protocol '%s' DISCONNECTED",
                  hid_proto_name_str[dev_params.proto]);
         err = hid_host_device_close(hid_device_handle);
@@ -336,21 +301,16 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
         if (dev_params.proto == HID_PROTOCOL_KEYBOARD) {
             resetKeyboardState();
         }
-       const HidEvent e{
-            .proto =  static_cast<EProto>(dev_params.proto),
-            .event = kDisconnected
-        };
+        const HidEvent e{.proto = static_cast<EProto>(dev_params.proto), .event = kDisconnected};
         receiveHidEvent(e);
-    }
-        break;
+    } break;
     case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
         ESP_LOGW(TAG, "HID Device, protocol '%s' TRANSFER_ERROR",
                  hid_proto_name_str[dev_params.proto]);
         break;
     default:
         ESP_LOGW(TAG, "HID Device, protocol '%s' Unhandled event: %d (possibly suspend/resume)",
-                 hid_proto_name_str[dev_params.proto],
-                 event);
+                 hid_proto_name_str[dev_params.proto], event);
         break;
     }
 }
@@ -363,9 +323,7 @@ void EspKeyboardDriver::hostInterface(hid_host_device_handle_t hid_device_handle
  * @param[in] arg                Pointer to arguments, does not used
  */
 void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_device_handle,
-                           const hid_host_driver_event_t event,
-                           void *arg)
-{
+                                              const hid_host_driver_event_t event, void *arg) {
     (void)arg;
     hid_host_dev_params_t dev_params;
     esp_err_t err = hid_host_device_get_params(hid_device_handle, &dev_params);
@@ -375,22 +333,14 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
     }
 
     switch (event) {
-    case HID_HOST_DRIVER_EVENT_CONNECTED:
-    {
-        ESP_LOGI(TAG, "HID Device, protocol '%s' CONNECTED",
-                 hid_proto_name_str[dev_params.proto]);
+    case HID_HOST_DRIVER_EVENT_CONNECTED: {
+        ESP_LOGI(TAG, "HID Device, protocol '%s' CONNECTED", hid_proto_name_str[dev_params.proto]);
 
-        const HidEvent e{
-            .proto =  static_cast<EProto>(dev_params.proto),
-            .event = kConnected
-        };
+        const HidEvent e{.proto = static_cast<EProto>(dev_params.proto), .event = kConnected};
         receiveHidEvent(e);
 
-
-        const hid_host_device_config_t dev_config = {
-            .callback = hid_host_interface_callback,
-            .callback_arg = this
-        };
+        const hid_host_device_config_t dev_config = {.callback = hid_host_interface_callback,
+                                                     .callback_arg = this};
 
         if (dev_params.proto != HID_PROTOCOL_NONE) {
             err = hid_host_device_open(hid_device_handle, &dev_config);
@@ -417,8 +367,7 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
                 return;
             }
         }
-    }
-        break;
+    } break;
     default:
         break;
     }
@@ -429,10 +378,7 @@ void EspKeyboardDriver::hid_host_device_event(hid_host_device_handle_t hid_devic
  *
  * @param[in] arg  Not used
  */
-extern "C" void usb_lib_task(void *arg)
-{
-    ((EspKeyboardDriver*)arg) -> usbLibTask();
-}
+extern "C" void usb_lib_task(void *arg) { ((EspKeyboardDriver *)arg)->usbLibTask(); }
 
 void EspKeyboardDriver::usbLibTask() {
     usb_host_config_t host_config = {};
@@ -485,14 +431,12 @@ void EspKeyboardDriver::usbLibTask() {
  * @param[in] arg               EspKeyboardDriver
  */
 extern "C" void hid_host_device_callback(hid_host_device_handle_t hid_device_handle,
-                              const hid_host_driver_event_t event,
-                              void *arg)
-{
-    ((EspKeyboardDriver*)arg) ->deviceCallback(hid_device_handle, event);
+                                         const hid_host_driver_event_t event, void *arg) {
+    ((EspKeyboardDriver *)arg)->deviceCallback(hid_device_handle, event);
 }
 
 void EspKeyboardDriver::deviceCallback(hid_host_device_handle_t hid_device_handle,
-                              const hid_host_driver_event_t event) {
+                                       const hid_host_driver_event_t event) {
     app_event_queue_t evt_queue = {};
 
     evt_queue.event_group = APP_EVENT_HID_HOST;
@@ -523,15 +467,12 @@ int EspKeyboardDriver::eventLoop() {
     }
 
     /*
-    * Create usb_lib_task to:
-    * - initialize USB Host library
-    * - Handle USB Host events while APP pin in in HIGH state
-    */
-    task_created = xTaskCreatePinnedToCore(usb_lib_task,
-                                           "usb_events",
-                                           USB_EVTS_STACK_SIZE,
-                                           this,
-                                           2, NULL, 0);
+     * Create usb_lib_task to:
+     * - initialize USB Host library
+     * - Handle USB Host events while APP pin in in HIGH state
+     */
+    task_created =
+        xTaskCreatePinnedToCore(usb_lib_task, "usb_events", USB_EVTS_STACK_SIZE, this, 2, NULL, 0);
     if (task_created != pdTRUE) {
         ESP_LOGE(TAG, "Failed to create usb_events task");
         vQueueDelete(app_event_queue);
@@ -543,18 +484,16 @@ int EspKeyboardDriver::eventLoop() {
     ulTaskNotifyTake(false, pdMS_TO_TICKS(1000));
 
     /*
-    * HID host driver configuration
-    * - create background task for handling low level event inside the HID driver
-    * - provide the device callback to get new HID Device connection event
-    */
-    const hid_host_driver_config_t hid_host_driver_config = {
-        .create_background_task = true,
-        .task_priority = 5,
-        .stack_size = 4096,
-        .core_id = 0,
-        .callback = hid_host_device_callback,
-        .callback_arg = this
-    };
+     * HID host driver configuration
+     * - create background task for handling low level event inside the HID driver
+     * - provide the device callback to get new HID Device connection event
+     */
+    const hid_host_driver_config_t hid_host_driver_config = {.create_background_task = true,
+                                                             .task_priority = 5,
+                                                             .stack_size = 4096,
+                                                             .core_id = 0,
+                                                             .callback = hid_host_device_callback,
+                                                             .callback_arg = this};
 
     esp_err_t err = hid_host_install(&hid_host_driver_config);
     if (err != ESP_OK) {
@@ -569,7 +508,7 @@ int EspKeyboardDriver::eventLoop() {
     while (g_running) {
         // Wait queue
         if (xQueueReceive(app_event_queue, &evt_queue, portMAX_DELAY)) {
-            if (APP_EVENT_HID_HOST ==  evt_queue.event_group) {
+            if (APP_EVENT_HID_HOST == evt_queue.event_group) {
                 hid_host_device_event(evt_queue.hid_host_device.handle,
                                       evt_queue.hid_host_device.event,
                                       evt_queue.hid_host_device.arg);
@@ -581,8 +520,7 @@ int EspKeyboardDriver::eventLoop() {
     {
         usb_host_lib_info_t lib_info;
         err = usb_host_lib_info(&lib_info);
-        if (err == ESP_OK && lib_info.num_devices != 0)
-        {
+        if (err == ESP_OK && lib_info.num_devices != 0) {
             ESP_LOGW(TAG, "Shutting down with devices still plugged in.");
             // Keep polling
         } else if (err != ESP_OK) {
@@ -606,32 +544,24 @@ int EspKeyboardDriver::eventLoop() {
 // AbstractKeyboardDriver --------------------------------------------
 class EspKeyboardDriver;
 
-KeyboardDriver::KeyboardDriver() {
-    
-}
+KeyboardDriver::KeyboardDriver() {}
 
 KeyboardDriver::~KeyboardDriver() {}
 
-KeyboardDriver *KeyboardDriver::getInstance() {
-    return new EspKeyboardDriver();
-}
+KeyboardDriver *KeyboardDriver::getInstance() { return new EspKeyboardDriver(); }
 
-int KeyboardDriver::receiveKeyScan(const key_event_t& e) {
+int KeyboardDriver::receiveKeyScan(const key_event_t &e) {
     // ESP_LOGI(TAG, "key scan: code %x upness %d\n", e.key_code, e.state);
     return scanReceiver.dispatch(e);
 }
 
-int KeyboardDriver::receiveHidEvent(const HidEvent& e) {
-    return hidReceiver.dispatch(e);
-}
+int KeyboardDriver::receiveHidEvent(const HidEvent &e) { return hidReceiver.dispatch(e); }
 
 void KeyboardDriver::adopt(Receiver<key_event_t> *adoptReceiver) {
     scanReceiver.adopt(adoptReceiver);
 }
 
-void KeyboardDriver::adopt(Receiver<HidEvent> *adoptReceiver) {
-    hidReceiver.adopt(adoptReceiver);
-}
+void KeyboardDriver::adopt(Receiver<HidEvent> *adoptReceiver) { hidReceiver.adopt(adoptReceiver); }
 
-}
-}
+} // namespace kbd
+} // namespace salt

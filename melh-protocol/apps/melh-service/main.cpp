@@ -7,6 +7,6 @@
 #include <iostream>
 
 int main(int argc, const char **argv) {
-    std::cout << "This is the melh server\n";
-    return 0;
+  std::cout << "This is the melh server\n";
+  return 0;
 }
