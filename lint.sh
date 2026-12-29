@@ -85,7 +85,7 @@ case "$MODE" in
       fi
     done
     
-    for file in components/waveshare_rgb_lcd_port.c components/waveshare_rgb_lcd_port.h; do
+    for file in components/waveshare_rgb_lcd_port/{include,src}/*; do
       if [ -e "$file" ]; then
         clang-format -i "$file" && echo "$file formatted" || echo "$file failed to format"
       fi
