@@ -6,11 +6,9 @@ idf_component_register(
         "salt_term.cpp"
         "salt_kbd.cpp"
         "salt_key_engine.cpp"
-        "../components/waveshare_rgb_lcd_port.c"
         "fonts/source_code_pro_14.c"
     INCLUDE_DIRS
         "."
-        "../components"
         )
 
 idf_build_get_property(build_components BUILD_COMPONENTS)

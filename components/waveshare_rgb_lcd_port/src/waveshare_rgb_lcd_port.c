@@ -11,6 +11,10 @@
 #include "esp_log.h"
 #include "esp_rom_sys.h"
 
+#include "driver/gpio.h"
+#include "driver/i2c.h"
+
+
 static const char *TAG = "lcd_port";
 static bool s_i2c_ready = false;
 
