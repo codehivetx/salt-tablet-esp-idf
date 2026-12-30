@@ -3,11 +3,11 @@ on:
   push:
     paths:
       - 'melh-protocol/**'
-      - '.github/workflows.melh.yml'
+      - '.github/workflows/melh.yml'
   pull_request:
     paths:
       - 'melh-protocol/**'
-      - '.github/workflows.melh.yml'
+      - '.github/workflows/melh.yml'
 
 jobs:
   build:
