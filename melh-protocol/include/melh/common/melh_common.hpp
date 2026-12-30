@@ -6,6 +6,7 @@
 #ifndef MELH_COMMON_HPP
 #define MELH_COMMON_HPP
 
+#include <memory>
 #include <stdint.h>
 
 namespace melh {
@@ -37,10 +38,28 @@ typedef unsigned char PacketType;
 
 static_assert(sizeof(PacketType) == 1, "PacketType needs to be 1 byte");
 
+constexpr PacketType T_DATA = 'd';
+constexpr PacketType T_IDLE = 'i';
+constexpr PacketType T_PING = 'p';
+constexpr PacketType T_PONG = 'P';
+constexpr PacketType T_DATA_ACK = 'D';
+constexpr PacketType T_DATA_NACK = 'N';
+constexpr PacketType T_CLOSE = 'c';
+constexpr PacketType T_CLOSE_ACK = 'C';
+constexpr PacketType T_OPEN = 'o';
+constexpr PacketType T_OPEN_ACK = 'O';
+
 typedef uint32_t PacketOperand;
 typedef uint16_t PacketCount;
 
+// initial sequence number
+constexpr PacketCount SEQ_BEGIN = 1;
+
 typedef uint16_t PortNum;
+
+constexpr PortNum P_UNKNOWN = 0;
+constexpr PortNum P_CONTROL = 1;
+constexpr PortNum P_WILDCARD = 0xFFFF;
 
 struct PacketHeader {
   // = =MELH_DATA
@@ -51,6 +70,7 @@ struct PacketHeader {
   // total size of this packet
   uint16_t totalSize;
   // packet checksum - high 32 bits are zero
+  uint16_t packetChecksum;
   // Guid sourceZeroGuid;
   // low 32 bits of source
   Guid sourceGuid;
@@ -66,7 +86,23 @@ struct PacketHeader {
   PacketCount recvOoo;
   PortNum srcPort;
   PortNum destPort;
-  uint8_t pad[8];
+  // trailing zeros
+  uint8_t pad[6];
+
+  /** important: object MUST be valid over all of totalSize bytes. */
+  bool isValidChecksum() const;
+  /** important: object MUST be valid over all of newTotalSize bytes, as they
+   * will be zeroed. */
+  void clear(uint16_t newTotalSize);
+  /** important: object MUST be valid over all of totalSize bytes. */
+  void calculateChecksum();
+
+  /**
+   * Allocate new empty packet
+   * @param dataSize size of data area (header + dataSize)
+   */
+  static PacketHeader *alloc(uint16_t dataSize);
+  static void free(PacketHeader *p);
 };
 
 static_assert(sizeof(PacketHeader) == 48,
