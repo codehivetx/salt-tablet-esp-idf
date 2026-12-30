@@ -18,5 +18,9 @@ jobs:
         source-dir: melh-protocol
         build-dir: melh-protocol/build
     - name: Run tests
-      run: ctest --test-dir melh-protocol/build --output-on-failure
-      
+      run: ctest --test-dir melh-protocol/build --output-on-failure --output-junit melh-protocol/build/test-results.xml
+    - name: Test Summary
+      uses: test-summary/action@v2
+      with:
+        paths: "melh-protocol/build/test-results.xml"
+      if: always()

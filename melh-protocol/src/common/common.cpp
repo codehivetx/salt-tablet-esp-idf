@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <cstring>
+#include <cstdlib>
 
 namespace melh {
 namespace common {
