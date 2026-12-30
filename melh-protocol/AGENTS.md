@@ -7,7 +7,7 @@
 
 ## Project
 
-Standalone C++17 CMake project for the melħ protocol: a Modbus-based stream transit and application-services library with client and server halves. It is independent of the parent ESP-IDF firmware build and uses plain CMake/CTest.
+Standalone C++17 CMake project for the melħ protocol: an RS-485-based reliable stream transport and application-services library with client and server halves. It is independent of the parent ESP-IDF firmware build and uses plain CMake/CTest.
 
 ## Layout
 
@@ -50,18 +50,19 @@ The checked-in `.cpp`/`.hpp` files are comment-only placeholders. Configure succ
 
 ## Protocol review notes
 
-When reviewing or changing `doc/MELĦ-PROTOCOL.md`, keep these Modbus constraints in mind:
+Melħ is no longer based on Modbus; it is a custom RS-485 packet protocol. When reviewing or changing `doc/MELĦ-PROTOCOL.md` or `include/melh/common/melh_common.hpp`, keep these constraints in mind:
 
-- Modbus function codes with the high bit set, `0x80–0xFF`, are exception-response codes. Melħ should not define normal application functions as `0xF0`, `0xF1`, or reserve `0xF2–0xFF` unless the document explicitly declares Melħ non-conformant with standard Modbus. Prefer legal user-defined function-code ranges such as `0x41–0x48` or `0x64–0x6E`.
-- Modbus RTU is master/slave on serial links: only the master may initiate transactions; slaves respond. Melħ must define which side is the Modbus master and how every ACK, NACK, stream packet, open, close, and discovery message is initiated. If both endpoints need to initiate independently, either use polling/piggybacking or acknowledge that Melħ is a custom RS-485 protocol inspired by Modbus rather than interoperable Modbus.
-- Modbus RTU PDU size is at most 253 bytes and the RS-485 ADU is at most 256 bytes. Melħ must define exact F0/F1 PDU layouts, field widths, UUID representation, sequence-number width, endianness, UTF-8 string rules, and maximum payload sizes.
-- Modbus encodes multi-byte addresses and data big-endian. Melħ should state whether its ports, sequence numbers, integers, and UUID representation follow that convention.
-- Standard Modbus exception responses are `function + 0x80` plus a one-byte exception code. Melħ application errors in the F0 `err` field should be a separate namespace and should not replace Modbus protocol-level exception handling.
-- The reliability mechanism needs precise semantics: cumulative ACK vs selective ACK vs NACK lists, initial sequence number, sequence width, per-stream vs per-peer sequence numbering, duplicate suppression, ring-buffer size, overflow behavior, retransmission timeout, retry limits, and wraparound behavior.
-- Open/close and stream lifecycle need explicit state machines, including duplicate open/close handling, lost acknowledgement handling, port allocation ownership, close with outstanding unacked data, and whether either side or only the opener may close.
-- Discovery/broadcast needs care. Standard Modbus RTU broadcast address `0` must not receive responses. Discovery by broadcast would be non-conformant unless explicitly documented; unicast enumeration is safer.
-- UUIDs are identifiers, not authentication. Modbus has no built-in security, so Melħ should document its trust model and avoid implying that UUIDs provide security.
-- Because F0 control messages are described as unreliable, any reliability guarantee that depends on ACK/NACK/open/close messages requires timers, retries, and deterministic duplicate handling.
+- Keep the doc and wire/header definition in sync. Define one canonical on-wire layout (field sizes, offsets, endianness) for magic, version, total size, checksum, source/target IDs, packet type, operand, sequence counters, ports, and payload offset. Current doc/header drift (128-bit vs 32-bit GUIDs, 16/32/64-bit field mismatches, payload offset, and the `sizeof(PacketHeader)` assert/message) must be resolved before implementation.
+- State byte order explicitly. The doc says integers are little-endian; diagrams and numeric constants must agree on on-wire byte order. Prefer explicit encode/decode over raw struct casts for wire I/O.
+- Define packet validation and framing: minimum/maximum total size, magic/version checks, allowed packet types, padding/reserved-byte rules, payload length (`totalSize - headerSize`), and handling of truncated/oversized/invalid packets.
+- Define checksum details: algorithm (e.g. CRC-16 variant), polynomial/init/final-xor/reflection, bytes covered, whether checksum field is zeroed during calculation, and checksum field width/endianness.
+- Remove stale/contradictory control-message text. The fixed packet header + payload model must match packet-type names/values (`a/n` vs `D/N`, confirm/resend wording) and the intended control/data semantics.
+- Make the reliability model concrete. Specify where the per-packet sequence number lives, what `sendMax/sendAck/recvMax/recvOoo` mean, initial sequence value, sequence width/wraparound behavior, and whether sequencing is per peer pair or per stream/port pair.
+- Streams are called reliable but several control messages are described as unreliable. If open/close/ack/nack can be lost, define retries/timeouts, idempotency/duplicate handling, retransmit limits, ring-buffer/window size, overflow behavior, and dead-peer handling.
+- Define open/close/port lifecycle: who allocates ports, collision rules, duplicate/lost `o/O/c/C` handling, whether close drains outstanding unacked data, error reporting format, and whether either side may close.
+- Define RS-485 bus arbitration/turn-taking. For single-drop and future multidrop use, specify who may transmit when to avoid collisions; do not assume peer-initiated sends without a defined rule.
+- Define payload conventions: UTF-8 validation, string termination/length rules for `o/O` payloads, max payload/MTU, and any service-name/discovery rules.
+- Keep `melh_common.hpp` wire-safe: types must match the chosen spec widths, avoid layout surprises, and document ownership/preconditions for `alloc/free/clear/calculateChecksum/isValidChecksum`.
 
 ## Review guidance
 
