@@ -6,7 +6,7 @@
 #include "melh/common/melh_common.hpp"
 
 #include <memory>
-#include <string.h>
+#include <cstring>
 
 namespace melh {
 namespace common {
