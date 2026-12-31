@@ -2,7 +2,9 @@
 #define TEST_UTIL_HPP
 
 #include "melh/common/melh_transport.hpp"
+#include <chrono>
 #include <deque>
+#include <mutex>
 
 namespace melh {
 namespace testutil {
@@ -28,7 +30,7 @@ private:
 
 class QueueTransport : public Transport {
 public:
-  QueueTransport(ByteDeque &tx, ByteDeque &rx) : fTx(tx), fRx(rx) {}
+  QueueTransport(ByteDeque &tx, ByteDeque &rx) : fTx(tx), fRx(rx), mtx() {}
 
   bool send(const uint8_t *data, uint32_t len) override;
   uint32_t recv(uint8_t *buf, uint32_t len) override;
@@ -36,6 +38,7 @@ public:
 private:
   ByteDeque &fTx;
   ByteDeque &fRx;
+  std::mutex mtx;
 };
 
 class PacketQueue : public TransportHarness {
