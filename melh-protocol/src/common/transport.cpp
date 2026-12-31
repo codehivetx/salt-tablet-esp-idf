@@ -3,14 +3,14 @@
 #include "melh/common/melh_transport.hpp"
 // Implementation of shared melh transport code.
 namespace melh {
-    namespace common {
+namespace common {
 
-        bool
-        Transport::send(const PacketHeader& packet) {
-            if (!packet.isValidChecksum()) return false;
+bool Transport::send(const PacketHeader &packet) {
+  if (!packet.isValidChecksum())
+    return false;
 
-            return send(((const uint8_t *)&packet), packet.totalSize);
-        }
-
-    }
+  return send(((const uint8_t *)&packet), packet.totalSize);
 }
+
+} // namespace common
+} // namespace melh

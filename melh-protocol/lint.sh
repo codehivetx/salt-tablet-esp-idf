@@ -17,21 +17,13 @@ fi
 # Default mode is 'check' (dry-run)
 MODE="${1:-check}"
 
-# Define the source files to lint (hand-written C++ code only)
-SOURCE_FILES=(
-  "apps/melh-connect/main.cpp"
-  "apps/melh-service/main.cpp"
-  "include/melh/client/melh_client.hpp"
-  "include/melh/common/melh_common.hpp"
-  "include/melh/server/melh_server.hpp"
-  "src/client/client.cpp"
-  "src/common/common.cpp"
-  "src/server/server.cpp"
-  "tests/threaded/threaded_test.cpp"
-  "tests/unit/client_test.cpp"
-  "tests/unit/common_test.cpp"
-  "tests/unit/server_test.cpp"
-)
+# Expand wildcard patterns to the list of source files to lint
+SOURCE_FILES=()
+for pattern in apps/**/*.{cpp,hpp} include/**/*.hpp src/**/*.{cpp,hpp} tests/**/*.{cpp,hpp}; do
+  while IFS= read -r file; do
+    [ -n "$file" ] && SOURCE_FILES+=("$file")
+  done < <(find . -path "./$pattern" -type f 2>/dev/null | sort -u)
+done
 
 # Check that build directory exists (needed for compile_commands.json if clang-tidy is used later)
 if [ ! -d "build" ]; then
@@ -44,7 +36,7 @@ case "$MODE" in
     # Dry-run format check with -Werror to treat warnings as errors
     echo "Running clang-format dry-run check..."
     echo ""
-    
+
     ERRORS=0
     for file in "${SOURCE_FILES[@]}"; do
       if [ -e "$file" ]; then
@@ -54,7 +46,7 @@ case "$MODE" in
         fi
       fi
     done
-    
+
     if [ $ERRORS -eq 0 ]; then
       echo "All files pass clang-format check"
       exit 0
@@ -69,13 +61,13 @@ case "$MODE" in
     # Apply clang-format fixes in place
     echo "Running clang-format fix..."
     echo ""
-    
+
     for file in "${SOURCE_FILES[@]}"; do
       if [ -e "$file" ]; then
         clang-format -i "$file" && echo "$file formatted" || echo "$file failed to format"
       fi
     done
-    
+
     # Run dry-run check again to verify fixes
     ${SHELL} ./lint.sh check
     ;;
