@@ -17,7 +17,7 @@ void serverThread() {
   std::cout << "S: Hi this is the server." << std::endl;
 
   uint8_t buf[BUFSIZ];
-  uint32_t len = transport.recv(buf, len);
+  uint32_t len = transport.recv(buf, BUFSIZ);
   std::cout << "S: recv " << len << std::endl;
 
   std::cout << "S: bye." << std::endl;
