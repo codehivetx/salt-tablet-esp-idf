@@ -3,6 +3,8 @@
 
 add_library(melh_common STATIC
     common/common.cpp
+    common/packet.cpp
+    common/transport.cpp
 )
 add_library(melh::common ALIAS melh_common)
 

@@ -77,7 +77,7 @@ case "$MODE" in
     done
     
     # Run dry-run check again to verify fixes
-    ./lint.sh check
+    ${SHELL} ./lint.sh check
     ;;
 
   *)
