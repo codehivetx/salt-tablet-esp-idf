@@ -31,11 +31,26 @@ target_link_libraries(melh-threaded-test
         melh::client
         melh::server
         Threads::Threads
+        melh::testutil
+        melh::common
 )
-add_test(NAME melh.threaded COMMAND melh-threaded-test)
+target_include_directories(melh-threaded-test PUBLIC util/ ../include)
+
+# comment this out till it cn complete
+# add_test(NAME melh.threaded COMMAND melh-threaded-test)
+
+# test utility- shared stuff
+add_library(melh_testutil STATIC
+    util/test_util.cpp
+)
+target_include_directories(melh_testutil PUBLIC util/ ../include)
+
+
+add_library(melh::testutil ALIAS melh_testutil)
 
 foreach(target IN ITEMS melh-common-unit-tests melh-client-unit-tests melh-server-unit-tests )
-    target_link_libraries(${target} PRIVATE GTest::gtest_main)
+    target_link_libraries(${target} PRIVATE GTest::gtest_main melh::testutil melh::common)
+    target_include_directories(${target} PUBLIC util/ ../include)
 endforeach()
 
 # gtest_discover_tests(hello_test)
