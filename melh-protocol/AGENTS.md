@@ -29,16 +29,17 @@ No ESP-IDF environment is needed:
 
 Use this directory's own `build/`, not the parent ESP-IDF `build/`. Tests are enabled by default via `include(CTest)`; disable with `-DBUILD_TESTING=OFF`.
 
-The checked-in `.cpp`/`.hpp` files are comment-only placeholders. Configure succeeds, but linking and CTest fail until `main()` and test bodies are implemented.
+The tree currently has the shared packet header/checksum implementation, executable entry points, a common unit test, and a threaded test stub; most client/server protocol logic and tests are still placeholders/TODOs.
 
 ## CMake conventions
 
 - C++17 is required; keep `CMAKE_CXX_STANDARD` and target compile features consistent.
-- libmodbus is discovered through PkgConfig (`PkgConfig::LIBMODBUS`, minimum 3.2.0); link the imported target instead of raw `${LIBMODBUS_*}` variables.
+- libusb-1.0 is discovered through PkgConfig (`PkgConfig::LIBUSB`, minimum 1.0.0); link the imported target instead of raw `${LIBUSB_*}` variables.
+- GTest is discovered with `find_package(GTest REQUIRED)`. Unit tests link `GTest::gtest_main`; the threaded test provides its own `main()`.
 - Libraries are `melh_common`, `melh_client`, `melh_server`, with aliases `melh::common`, `melh::client`, `melh::server`. Prefer the aliases when linking.
-- `melh_client` and `melh_server` link `melh::common` publicly; the threaded test links both `melh::client` and `melh::server` plus `Threads::Threads`.
+- All three libraries link `Threads::Threads` publicly. `melh_client` and `melh_server` also link `melh::common` and `PkgConfig::LIBUSB` publicly; the threaded test links `melh::client`, `melh::server`, and `Threads::Threads`.
 - Public headers come from `include/` via `PUBLIC` `target_include_directories` using `BUILD_INTERFACE` / `INSTALL_INTERFACE`; do not hardcode machine-specific paths.
-- Add every new source or header to the nearest `CMakeLists.txt`. Keep target names stable: `melh-client`, `melh-server`, and the `melh-*-tests` / `melh-threaded-test` executables.
+- Add every new source or header to the nearest `CMakeLists.txt`. Keep target names stable: `melh-connect`, `melh-service`, `melh-common-unit-tests`, `melh-client-unit-tests`, `melh-server-unit-tests`, and `melh-threaded-test`.
 
 ## Code conventions
 
@@ -50,19 +51,26 @@ The checked-in `.cpp`/`.hpp` files are comment-only placeholders. Configure succ
 
 ## Protocol review notes
 
-Melħ is no longer based on Modbus; it is a custom RS-485 packet protocol. When reviewing or changing `doc/MELĦ-PROTOCOL.md` or `include/melh/common/melh_common.hpp`, keep these constraints in mind:
+Melħ is a custom RS-485 packet protocol, not Modbus. `doc/MELĦ-PROTOCOL.md` and `include/melh/common/melh_common.hpp` currently agree on a 64-byte little-endian header:
 
-- Keep the doc and wire/header definition in sync. Define one canonical on-wire layout (field sizes, offsets, endianness) for magic, version, total size, checksum, source/target IDs, packet type, operand, sequence counters, ports, and payload offset. Current doc/header drift (128-bit vs 32-bit GUIDs, 16/32/64-bit field mismatches, payload offset, and the `sizeof(PacketHeader)` assert/message) must be resolved before implementation.
-- State byte order explicitly. The doc says integers are little-endian; diagrams and numeric constants must agree on on-wire byte order. Prefer explicit encode/decode over raw struct casts for wire I/O.
-- Define packet validation and framing: minimum/maximum total size, magic/version checks, allowed packet types, padding/reserved-byte rules, payload length (`totalSize - headerSize`), and handling of truncated/oversized/invalid packets.
-- Define checksum details: algorithm (e.g. CRC-16 variant), polynomial/init/final-xor/reflection, bytes covered, whether checksum field is zeroed during calculation, and checksum field width/endianness.
-- Remove stale/contradictory control-message text. The fixed packet header + payload model must match packet-type names/values (`a/n` vs `D/N`, confirm/resend wording) and the intended control/data semantics.
-- Make the reliability model concrete. Specify where the per-packet sequence number lives, what `sendMax/sendAck/recvMax/recvOoo` mean, initial sequence value, sequence width/wraparound behavior, and whether sequencing is per peer pair or per stream/port pair.
-- Streams are called reliable but several control messages are described as unreliable. If open/close/ack/nack can be lost, define retries/timeouts, idempotency/duplicate handling, retransmit limits, ring-buffer/window size, overflow behavior, and dead-peer handling.
+- `+00`: magic `12 48 1F CA` (`MELH_DATA = 0xCA1F4812`) and version `01 00 00 00` (`MELH_VERS = 0x00000001`).
+- `+08`: `totalSize` and `packetChecksum`.
+- `+10`: `sourceMaddr`, `targetMaddr`, `packetOperand` (`vv`), `sendMax`.
+- `+20`: `sendAck`, `recvMax`, `recvOoo`, `seqNum`.
+- `+30`: `srcPort`, `destPort`, `err`, `packetType`, `pad[7]` (zero).
+- `+40`: data area; payload length is `totalSize - 64`.
+
+When reviewing or changing the protocol:
+
+- Keep `doc/MELĦ-PROTOCOL.md`, `include/melh/common/melh_common.hpp`, and `src/common/common.cpp` in sync on field widths, offsets, constants, and packet-type names (`d/i/p/P/D/N/c/C/o/O`).
+- All integers are little-endian. Diagrams and numeric constants must agree on on-wire byte order; prefer explicit encode/decode over raw struct casts when portability matters.
+- Validate `totalSize >= 64`, magic/version, allowed packet types, reserved/pad bytes, checksum, and handling of truncated or oversized packets.
+- The checksum is currently a placeholder (`0xBAD1BAD2` written and checked). Before relying on CRC validation, implement the real CRC and define algorithm, coverage, zeroing, field width, and endianness.
+- Keep control/payload wording consistent: `vv` is `packetOperand`; `str` is a UTF-8 string payload in the data area with a trailing null where specified.
+- Make reliability semantics concrete before extending the implementation: sequence scope/start/wraparound, meaning of `sendMax/sendAck/recvMax/recvOoo`, ring-buffer/window size, ACK/NACK timeouts, retransmit limits, duplicate handling, and behavior when open/close/ack/nack messages are lost.
+- Define RS-485 bus arbitration/turn-taking for single-drop and multidrop use; do not assume arbitrary peer-initiated sends without a rule.
 - Define open/close/port lifecycle: who allocates ports, collision rules, duplicate/lost `o/O/c/C` handling, whether close drains outstanding unacked data, error reporting format, and whether either side may close.
-- Define RS-485 bus arbitration/turn-taking. For single-drop and future multidrop use, specify who may transmit when to avoid collisions; do not assume peer-initiated sends without a defined rule.
-- Define payload conventions: UTF-8 validation, string termination/length rules for `o/O` payloads, max payload/MTU, and any service-name/discovery rules.
-- Keep `melh_common.hpp` wire-safe: types must match the chosen spec widths, avoid layout surprises, and document ownership/preconditions for `alloc/free/clear/calculateChecksum/isValidChecksum`.
+- Keep `PacketHeader` APIs safe: `alloc(dataSize)` allocates `sizeof(PacketHeader) + dataSize`; `clear(newTotalSize)` must zero all `newTotalSize` bytes before initializing fields; `calculateChecksum()` and `isValidChecksum()` operate over `totalSize` bytes.
 
 ## Review guidance
 

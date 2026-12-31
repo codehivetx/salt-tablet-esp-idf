@@ -34,7 +34,7 @@ TEST(MelhCommon, AllocTest) {
     PacketHeader::free(p);
   }
   {
-    // too big -> wraparound, will fail to alloc
-    ASSERT_EQ(PacketHeader::alloc(0xFFFE), nullptr);
+    // too big for uint32_t totalSize -> wraparound, will fail to alloc
+    ASSERT_EQ(PacketHeader::alloc(0xFFFFFFC0), nullptr);
   }
 }

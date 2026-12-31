@@ -5,9 +5,9 @@
 
 #include "melh/common/melh_common.hpp"
 
-#include <memory>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
 
 namespace melh {
 namespace common {
@@ -20,14 +20,14 @@ bool PacketHeader::isValidChecksum() const {
   if (melh_vers != MELH_VERS)
     return false;
   // TODO: need to check here
-  if (packetChecksum != 0xBAD1)
+  if (packetChecksum != 0xBAD1BAD2)
     return false;
   return true;
 }
 
-void PacketHeader::clear(uint16_t newTotalSize) {
+void PacketHeader::clear(uint32_t newTotalSize) {
   // zero the whole thing
-  std::memset((void *)this, newTotalSize, 1);
+  std::memset((void *)this, 0, newTotalSize);
 
   // reset
   melh_data = MELH_DATA;
@@ -39,11 +39,11 @@ void PacketHeader::clear(uint16_t newTotalSize) {
 
 void PacketHeader::calculateChecksum() {
   // TODO:
-  packetChecksum = 0xBAD1;
+  packetChecksum = 0xBAD1BAD2;
 }
 
-PacketHeader *PacketHeader::alloc(uint16_t dataSize) {
-  uint16_t newTotalSize = sizeof(PacketHeader) + dataSize;
+PacketHeader *PacketHeader::alloc(uint32_t dataSize) {
+  uint32_t newTotalSize = sizeof(PacketHeader) + dataSize;
   if (newTotalSize < sizeof(PacketHeader))
     return nullptr;
   PacketHeader *p = (PacketHeader *)std::malloc(newTotalSize);
