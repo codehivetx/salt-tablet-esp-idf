@@ -38,7 +38,7 @@ public:
    * @param len length of buffer
    * @return length read, 0 on timeout, -1 on err
    */
-  virtual uint32_t recv(const uint8_t *buf, uint32_t len) = 0;
+  virtual uint32_t recv(uint8_t *buf, uint32_t len) = 0;
 };
 
 } // namespace common

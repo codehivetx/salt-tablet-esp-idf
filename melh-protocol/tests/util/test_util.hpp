@@ -31,7 +31,7 @@ public:
   QueueTransport(ByteDeque &tx, ByteDeque &rx) : fTx(tx), fRx(rx) {}
 
   bool send(const uint8_t *data, uint32_t len) override;
-  uint32_t recv(const uint8_t *buf, uint32_t len) override;
+  uint32_t recv(uint8_t *buf, uint32_t len) override;
 
 private:
   ByteDeque &fTx;
@@ -39,9 +39,16 @@ private:
 };
 
 class PacketQueue : public TransportHarness {
+public:
+  PacketQueue()
+      : aDeque(), bDeque(), aTransport(aDeque, bDeque),
+        bTransport(bDeque, aDeque), TransportHarness(aTransport, bTransport) {}
+
 private:
   ByteDeque aDeque;
   ByteDeque bDeque;
+  QueueTransport aTransport;
+  QueueTransport bTransport;
 };
 
 } // namespace testutil

@@ -4,25 +4,55 @@
 #include <iostream>
 #include <thread>
 
+#include "test_util.hpp"
+#include <unistd.h>
+
+namespace melh {
+namespace threadtest {
+
+testutil::PacketQueue pq;
+
 void serverThread() {
+  melh::common::Transport &transport = pq.getA();
   std::cout << "S: Hi this is the server." << std::endl;
+
+  uint8_t buf[BUFSIZ];
+  uint32_t len = transport.recv(buf, len);
+  std::cout << "S: recv " << len << std::endl;
 
   std::cout << "S: bye." << std::endl;
 }
 
 void clientThread() {
+  melh::common::Transport &transport = pq.getB();
   std::cout << "C: Hi this is the client." << std::endl;
+  uint8_t d[3];
+  d[0] = 0x00;
+  d[1] = 0x11;
+  d[2] = 0x22;
+  const uint8_t *data = d;
+  const uint32_t len = 3;
+  int n = transport.send(data, len);
+
+  std::cout << "C: sent " << n << std::endl;
 
   std::cout << "C: bye." << std::endl;
 }
 
+} // namespace threadtest
+} // namespace melh
+
 // Threaded integration test linking the melh client and server libraries.
 int main(int argc, const char **argv) {
-  std::thread s(serverThread);
-  std::thread c(clientThread);
+  std::thread c(melh::threadtest::clientThread);
+  sleep(3);
+  std::thread s(melh::threadtest::serverThread);
+
+  c.join();
+
+  sleep(3);
 
   s.join();
-  c.join();
 
   return 0;
 }
