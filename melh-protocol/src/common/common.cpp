@@ -19,7 +19,7 @@ bool PacketHeader::isValidChecksum() const {
     return false;
   if (melh_vers != MELH_VERS)
     return false;
-  // TODO: need to check here
+  // TODO: need to check here https://github.com/codehivetx/salt-tablet-esp-idf/issues/6
   if (packetChecksum != 0xBAD1BAD2)
     return false;
   return true;
@@ -38,7 +38,7 @@ void PacketHeader::clear(uint32_t newTotalSize) {
 }
 
 void PacketHeader::calculateChecksum() {
-  // TODO:
+  // TODO: see https://github.com/codehivetx/salt-tablet-esp-idf/issues/6
   packetChecksum = 0xBAD1BAD2;
 }
 
