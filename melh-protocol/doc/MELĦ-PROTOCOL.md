@@ -25,13 +25,16 @@ Then, the terminal can conduct an interactive session on that stream until it is
 
 ## Packet
 
-Melħ packets start with
+Melħ packet layout (64-byte header; all integer values little-endian):
 
-00: `12 48 1F CA 01 00 00 00   zz zz zz zz cc cc cc cc`
-10: `SS SS SS SS TT TT TT TT   vv vv vv vv ss ss ss ss`
-20: `AA AA AA AA rr rr rr rr   mm mm mm mm NN NN NN NN`
-30: `SP SP DP DP ee ee ee ee   tt 00 00 00 00 00 00 00`
-40: _data_
+```text
+           bytes 0..7                 bytes 8..15
+00:  12 48 1F CA 01 00 00 00   zz zz zz zz cc cc cc cc   cookie, version | totalSize, packetChecksum
+10:  SS SS SS SS TT TT TT TT   vv vv vv vv ss ss ss ss   sourceMaddr, targetMaddr | packetOperand, sendMax
+20:  AA AA AA AA rr rr rr rr   mm mm mm mm NN NN NN NN   sendAck, recvMax | recvOoo, seqNum
+30:  SP SP DP DP ee ee ee ee   tt 00 00 00 00 00 00 00   srcPort, destPort, err | packetType, pad[7]
+40:  data ...
+```
 
 - first 8 has a signature and indicates version 1.0.0.0 of the protocol
 - during experimentation, the minor (last bits) may change, systems will reject on any mismatch

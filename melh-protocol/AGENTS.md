@@ -53,7 +53,7 @@ The tree currently has the shared packet header/checksum implementation, executa
 
 Melħ is a custom RS-485 packet protocol, not Modbus. `doc/MELĦ-PROTOCOL.md` and `include/melh/common/melh_common.hpp` currently agree on a 64-byte little-endian header:
 
-- `+00`: magic `12 48 1F CA` (`MELH_DATA = 0xCA1F4812`) and version `01 00 00 00` (`MELH_VERS = 0x00000001`).
+- `+00`: cookie `12 48 1F CA` (`MELH_DATA = 0xCA1F4812`) and version `01 00 00 00` (`MELH_VERS = 0x00000001`).
 - `+08`: `totalSize` and `packetChecksum`.
 - `+10`: `sourceMaddr`, `targetMaddr`, `packetOperand` (`vv`), `sendMax`.
 - `+20`: `sendAck`, `recvMax`, `recvOoo`, `seqNum`.
@@ -62,9 +62,10 @@ Melħ is a custom RS-485 packet protocol, not Modbus. `doc/MELĦ-PROTOCOL.md` an
 
 When reviewing or changing the protocol:
 
+- `12 48 1F CA` is called a cookie. That's the term we are using for this.
 - Keep `doc/MELĦ-PROTOCOL.md`, `include/melh/common/melh_common.hpp`, and `src/common/common.cpp` in sync on field widths, offsets, constants, and packet-type names (`d/i/p/P/D/N/c/C/o/O`).
 - All integers are little-endian. Diagrams and numeric constants must agree on on-wire byte order; prefer explicit encode/decode over raw struct casts when portability matters.
-- Validate `totalSize >= 64`, magic/version, allowed packet types, reserved/pad bytes, checksum, and handling of truncated or oversized packets.
+- Validate `totalSize >= 64`, cookie/version, allowed packet types, reserved/pad bytes, checksum, and handling of truncated or oversized packets.
 - The checksum is currently a placeholder (`0xBAD1BAD2` written and checked). Before relying on CRC validation, implement the real CRC and define algorithm, coverage, zeroing, field width, and endianness.
 - Keep control/payload wording consistent: `vv` is `packetOperand`; `str` is a UTF-8 string payload in the data area with a trailing null where specified.
 - Make reliability semantics concrete before extending the implementation: sequence scope/start/wraparound, meaning of `sendMax/sendAck/recvMax/recvOoo`, ring-buffer/window size, ACK/NACK timeouts, retransmit limits, duplicate handling, and behavior when open/close/ack/nack messages are lost.
