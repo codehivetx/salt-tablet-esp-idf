@@ -4,6 +4,7 @@
 #include "melh/common/melh_transport.hpp"
 #include <deque>
 #include <thread>
+#include <mutex>
 namespace melh {
 namespace test {
 
