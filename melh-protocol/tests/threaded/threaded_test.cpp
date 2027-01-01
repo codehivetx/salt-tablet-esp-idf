@@ -12,11 +12,9 @@
 #include <unistd.h>
 
 namespace melh {
-namespace threadtest {
-
+namespace test {
 namespace bytetest {
-
-testutil::PacketQueue pq;
+PacketQueue pq;
 
 void serverThread() {
   melh::common::Transport &transport = pq.getA();
@@ -29,7 +27,7 @@ void serverThread() {
   if (len != 3) {
     std::cerr << "S: Unexpected receive length: " << len << std::endl;
   }
-  ASSERT_EQ(len, 3);
+  ASSERT_EQ(len, (uint32_t)3);
 
   if (buf[0] != 0x00 || buf[1] != 0x11 || buf[2] != 0x22) {
     std::cerr << "S: Data mismatch! Expected [0x00, 0x11, 0x22], got ["
@@ -37,6 +35,7 @@ void serverThread() {
               << static_cast<int>(buf[1]) << ", 0x" << static_cast<int>(buf[2])
               << "]" << std::dec << std::endl;
     GTEST_FAIL();
+    return;
   }
 
   std::cout << "S: recv " << len << std::endl;
@@ -60,11 +59,9 @@ void clientThread() {
 
   // Validate send result
   if (n != true) {
-    std::cerr << "C: Send failed - sent " << n << " of " << len << " bytes"
-              << std::endl;
-    GTEST_FAIL();
-    return;
+    std::cerr << "C: Send failed - sending " << len << " bytes" << std::endl;
   }
+  ASSERT_TRUE(n);
 
   std::cout << "C: sent " << len << std::endl;
   std::cout << "C: Data sent successfully!" << std::endl;
@@ -86,5 +83,5 @@ TEST(MelhThreaded, ByteTest) {
 
 } // namespace bytetest
 
-} // namespace threadtest
+} // namespace test
 } // namespace melh

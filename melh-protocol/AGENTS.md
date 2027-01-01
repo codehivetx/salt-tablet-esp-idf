@@ -16,7 +16,7 @@ Standalone C++17 CMake project for the melħ protocol: an RS-485-based reliable 
 - `include/melh/server/`, `src/server/` — server library.
 - `apps/melh-client/`, `apps/melh-server/` — executable entry points.
 - `tests/unit/` — per-library unit tests.
-- `tests/threaded/` — integration test that links both client and server.
+- `tests/threaded/` — integration test that links both client and server, with ScrambledHalfDuplexTransport for half-duplex collision simulation.
 - `build/`, `out/` — generated; ignored by `.gitignore`; do not hand-edit.
 
 ## Build and verification
@@ -29,13 +29,13 @@ No ESP-IDF environment is needed:
 
 Use this directory's own `build/`, not the parent ESP-IDF `build/`. Tests are enabled by default via `include(CTest)`; disable with `-DBUILD_TESTING=OFF`.
 
-The tree currently has the shared packet header/checksum implementation, executable entry points, a common unit test, and a threaded test stub; most client/server protocol logic and tests are still placeholders/TODOs.
+The tree currently has the shared packet header/checksum implementation, executable entry points, a common unit test, an implemented threaded test with client/server data validation, and a ScrambledHalfDuplexTransport class for simulating half-duplex collision behavior; most client/server protocol logic and tests are still placeholders/TODOs.
 
 ## CMake conventions
 
 - C++17 is required; keep `CMAKE_CXX_STANDARD` and target compile features consistent.
 - libusb-1.0 is discovered through PkgConfig (`PkgConfig::LIBUSB`, minimum 1.0.0); link the imported target instead of raw `${LIBUSB_*}` variables.
-- GTest is discovered with `find_package(GTest REQUIRED)`. Unit tests link `GTest::gtest_main`; the threaded test provides its own `main()`.
+- GTest is discovered with `find_package(GTest REQUIRED)`. Unit tests link `GTest::gtest_main` including threaded test.
 - Libraries are `melh_common`, `melh_client`, `melh_server`, with aliases `melh::common`, `melh::client`, `melh::server`. Prefer the aliases when linking.
 - All three libraries link `Threads::Threads` publicly. `melh_client` and `melh_server` also link `melh::common` and `PkgConfig::LIBUSB` publicly; the threaded test links `melh::client`, `melh::server`, and `Threads::Threads`.
 - Public headers come from `include/` via `PUBLIC` `target_include_directories` using `BUILD_INTERFACE` / `INSTALL_INTERFACE`; do not hardcode machine-specific paths.
@@ -48,6 +48,12 @@ The tree currently has the shared packet header/checksum implementation, executa
 - Every new file carries `SPDX-FileCopyrightText: © 2026 Code Hive Tx, LLC` and `SPDX-License-Identifier: Apache-2.0` in the appropriate comment syntax.
 - Match existing naming and directory structure; do not add generated build output to source control.
 - Do not commit changes unless explicitly asked.
+
+### Threading conventions
+
+- Use `std::mutex` for synchronization of shared state (e.g., packet queues).
+- Protect critical sections with `std::lock_guard<std::mutex>` or `std::unique_lock`.
+- For half-duplex collision scenarios, use XOR resolution when both sides transmit simultaneously.
 
 ## Protocol review notes
 

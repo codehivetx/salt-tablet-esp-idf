@@ -1,5 +1,30 @@
 name: Build ESP-IDF Projects
-on: [push, pull_request]
+# try to only build if it would make a difference
+on:
+  push:
+    paths:
+      - 'CMake*'
+      - 'components/**'
+      - 'dependencies.lock'
+      - 'main/**'
+      - 'sdkconfig*'
+      - 'melh-protocol/include/melh/client/**'
+      - 'melh-protocol/include/melh/common/**'
+      - 'melh-protocol/src/client/**'
+      - 'melh-protocol/src/common/**'
+      - '.github/workflows/esp-idf.yml'
+  pull_request:
+    paths:
+      - 'CMake*'
+      - 'components/**'
+      - 'dependencies.lock'
+      - 'main/**'
+      - 'sdkconfig*'
+      - 'melh-protocol/include/melh/client/**'
+      - 'melh-protocol/include/melh/common/**'
+      - 'melh-protocol/src/client/**'
+      - 'melh-protocol/src/common/**'
+      - '.github/workflows/esp-idf.yml'
 
 jobs:
   build:
