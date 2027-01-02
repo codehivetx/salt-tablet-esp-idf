@@ -14,6 +14,7 @@ Standalone C++17 CMake project for the melħ protocol: an RS-485-based reliable 
 - `include/melh/common/`, `src/common/` — code shared by client and server.
 - `include/melh/client/`, `src/client/` — client library.
 - `include/melh/server/`, `src/server/` — server library.
+- `include/melh/host/`, `src/host/` — host implementation (USB transport)
 - `apps/melh-client/`, `apps/melh-server/` — executable entry points.
 - `tests/unit/` — per-library unit tests.
 - `tests/threaded/` — integration test that links both client and server, with ScrambledHalfDuplexTransport for half-duplex collision simulation.
@@ -38,6 +39,7 @@ The tree currently has the shared packet header/checksum implementation, executa
 - GTest is discovered with `find_package(GTest REQUIRED)`. Unit tests link `GTest::gtest_main` including threaded test.
 - Libraries are `melh_common`, `melh_client`, `melh_server`, with aliases `melh::common`, `melh::client`, `melh::server`. Prefer the aliases when linking.
 - All three libraries link `Threads::Threads` publicly. `melh_client` and `melh_server` also link `melh::common` and `PkgConfig::LIBUSB` publicly; the threaded test links `melh::client`, `melh::server`, and `Threads::Threads`.
+- Add `src/host/usbtransport.cpp` to the host target and ensure `include/melh/host/melh_usbtransport.hpp` is included in public headers
 - Public headers come from `include/` via `PUBLIC` `target_include_directories` using `BUILD_INTERFACE` / `INSTALL_INTERFACE`; do not hardcode machine-specific paths.
 - Add every new source or header to the nearest `CMakeLists.txt`. Keep target names stable: `melh-connect`, `melh-service`, `melh-common-unit-tests`, `melh-client-unit-tests`, `melh-server-unit-tests`, and `melh-threaded-test`.
 

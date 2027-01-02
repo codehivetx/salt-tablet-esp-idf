@@ -6,6 +6,6 @@
 #include <iostream>
 
 int main(int argc, const char **argv) {
-  std::cout << "This is the melh client\n";
+  std::cout << "This is the melh connector\n";
   return 0;
 }

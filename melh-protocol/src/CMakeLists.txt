@@ -5,6 +5,9 @@ add_library(melh_common STATIC
     common/common.cpp
     common/packet.cpp
     common/transport.cpp
+    # when we're not on-device, we include the host pcakge
+    host/usbtransport.cpp
+    host/tcptransport.cpp
 )
 add_library(melh::common ALIAS melh_common)
 
@@ -23,17 +26,19 @@ foreach(target IN ITEMS melh_common melh_client melh_server)
         PUBLIC
             $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
             $<INSTALL_INTERFACE:include>
+        PRIVATE
+            PkgConfig::LIBUSB
     )
-    target_link_libraries(${target} PUBLIC Threads::Threads)
+    target_link_libraries(${target} PUBLIC Threads::Threads
+            PkgConfig::LIBUSB
+            )
 endforeach()
 
 target_link_libraries(melh_client
     PUBLIC
         melh::common
-        PkgConfig::LIBUSB
 )
 target_link_libraries(melh_server
     PUBLIC
         melh::common
-        PkgConfig::LIBUSB
 )
