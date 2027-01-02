@@ -1,18 +1,18 @@
+// SPDX-FileCopyrightText: © 2026 Code Hive Tx, LLC
+// SPDX-License-Identifier: Apache-2.0
+
 #include "test_util.hpp"
-#include <chrono>
-#include <mutex>
+
 #include <random>
-#include <thread>
 
 namespace melh {
 namespace test {
 
-typedef std::deque<uint8_t> ByteDeque;
-
 bool QueueTransport::send(const uint8_t *data, uint32_t len) {
   if (len == 0 || data == nullptr)
     return true;
-  std::lock_guard<std::mutex> lock(this->mtx);
+
+  std::lock_guard<std::mutex> lock(mtx);
   for (uint32_t i = 0; i < len; i++) {
     fTx.push_back(data[i]);
   }
@@ -22,149 +22,127 @@ bool QueueTransport::send(const uint8_t *data, uint32_t len) {
 uint32_t QueueTransport::recv(uint8_t *buf, uint32_t len) {
   if (len == 0 || buf == nullptr)
     return 0;
-  std::lock_guard<std::mutex> lock(this->mtx);
+
+  std::lock_guard<std::mutex> lock(mtx);
   uint32_t count = 0;
-  while ((len--) > 0 && !fRx.empty()) {
+  while (count < len && !fRx.empty()) {
     buf[count++] = fRx.front();
     fRx.pop_front();
   }
   return count;
 }
 
-ScrambledHalfDuplexTransport::ScrambledHalfDuplexTransport(ByteDeque &txa,
-                                                           ByteDeque &rxb,
-                                                           ByteDeque &txb,
-                                                           ByteDeque &rxa)
-    : ftxa(txa), frxB(rxb), ftxb(txb), fra(rxa), globalState(State::IDLE),
-      side(Side::A), scrambleEnabled(true) {}
+ScrambledHalfDuplexTransport::ScrambledHalfDuplexTransport(
+    ByteDeque &tx, ByteDeque &rx, Side side, std::mutex &globalMtx,
+    std::condition_variable &cv)
+    : fTx(tx), fRx(rx), fSide(side), fGlobalMtx(globalMtx), fCv(cv) {}
 
 bool ScrambledHalfDuplexTransport::send(const uint8_t *data, uint32_t len) {
   if (len == 0 || data == nullptr)
     return true;
 
-  std::lock_guard<std::mutex> lock(globalMtx);
-
-  if (side == Side::A) {
-    globalState = State::A_SENDING;
-  } else {
-    globalState = State::B_SENDING;
-  }
-
-  bool success = true;
+  std::lock_guard<std::mutex> lock(fGlobalMtx);
   for (uint32_t i = 0; i < len; i++) {
     uint8_t byte = data[i];
-
-    // Apply 1% pseudorandom scrambling if enabled
-    if (shouldScramble()) {
+    if (fScrambleEnabled && shouldScramble()) {
       byte ^= 0xFF;
     }
-
-    std::lock_guard<std::mutex> lockTx(globalMtx);
-
-    if (side == Side::A) {
-      ftxa.push_back(byte);
-    } else {
-      ftxb.push_back(byte);
-    }
+    fTx.push_back(byte);
   }
-
-  return success;
+  fCv.notify_all();
+  return true;
 }
 
 uint32_t ScrambledHalfDuplexTransport::recv(uint8_t *buf, uint32_t len) {
   if (len == 0 || buf == nullptr)
     return 0;
 
-  std::lock_guard<std::mutex> lock(globalMtx);
-
-  // Ensure we're not in a collision state
-  if (globalState != State::IDLE) {
-    handleCollision();
-  }
-
+  std::lock_guard<std::mutex> lock(fGlobalMtx);
   uint32_t count = 0;
-
-  // A reads from B's queue, B reads from A's queue
-  while ((len--) > 0 && !getOtherQueue().empty()) {
-    if (side == Side::A) {
-      buf[count++] = frxB.front();
-      frxB.pop_front();
-    } else {
-      buf[count++] = fra.front();
-      fra.pop_front();
-    }
+  while (count < len && !fRx.empty()) {
+    buf[count++] = fRx.front();
+    fRx.pop_front();
   }
   return count;
 }
 
-ByteDeque &ScrambledHalfDuplexTransport::getOtherQueue() {
-  if (side == Side::A) {
-    return ftxb;
-  } else {
-    return fra;
-  }
-}
-
-void ScrambledHalfDuplexTransport::handleCollision() {
-  // When collision occurs, both sides XOR their bytes and push to each other's
-  // queues
-  uint8_t aData[256];
-  uint8_t bData[256];
-  uint32_t aLen = 0;
-  uint32_t bLen = 0;
-
-  // Copy both queues while holding the lock
-  if (side == Side::A) {
-    for (uint32_t i = 0; i < frxB.size() && i < 256; i++) {
-      bData[i] = frxB.front();
-      bLen++;
-      frxB.pop_front();
-    }
-
-    // Push A's bytes to B, and XORed result to B's queue
-    for (uint32_t i = 0; i < ftxa.size() && i < 256; i++) {
-      uint8_t byte = ftxa.front();
-      ftxa.pop_front();
-
-      if (byte == bData[i] || aLen == 0 || bLen == 0) {
-        // XOR collision resolution
-        frxB.push_back(byte ^ bData[i]);
-      } else {
-        frxB.push_back(byte);
-      }
-    }
-
-    globalState = State::IDLE;
-  } else {
-    for (uint32_t i = 0; i < ftxa.size() && i < 256; i++) {
-      aData[i] = ftxa.front();
-      aLen++;
-      ftxa.pop_front();
-    }
-
-    // Push B's bytes to A, and XORed result to A's queue
-    for (uint32_t i = 0; i < frxB.size() && i < 256; i++) {
-      uint8_t byte = frxB.front();
-      frxB.pop_front();
-
-      if (byte == aData[i] || aLen == 0 || bLen == 0) {
-        // XOR collision resolution
-        fra.push_back(byte ^ aData[i]);
-      } else {
-        fra.push_back(byte);
-      }
-    }
-
-    globalState = State::IDLE;
-  }
+void ScrambledHalfDuplexTransport::setScrambleEnabled(bool enabled) {
+  fScrambleEnabled = enabled;
 }
 
 bool ScrambledHalfDuplexTransport::shouldScramble() {
-  if (!scrambleEnabled)
-    return false;
+  // 1% probability; guarded by fGlobalMtx in send().
+  static std::random_device rd;
+  static std::mt19937 gen(rd());
+  static std::uniform_int_distribution<> dist(0, 99);
+  return dist(gen) == 0;
+}
 
-  // 1% probability using rand()
-  return (std::rand() % 100) == 0;
+ScrambledPacketQueue::ScrambledPacketQueue()
+    : TransportHarness(aTransport, bTransport),
+      aTransport(aTx, aRx, ScrambledHalfDuplexTransport::Side::A, globalMtx,
+                 cv),
+      bTransport(bTx, bRx, ScrambledHalfDuplexTransport::Side::B, globalMtx,
+                 cv) {
+  workerThread = std::thread(&ScrambledPacketQueue::workerLoop, this);
+}
+
+ScrambledPacketQueue::~ScrambledPacketQueue() {
+  {
+    std::lock_guard<std::mutex> lock(globalMtx);
+    gRunning = false;
+  }
+  cv.notify_all();
+  if (workerThread.joinable()) {
+    workerThread.join();
+  }
+}
+
+void ScrambledPacketQueue::setScrambleEnabled(bool enabled) {
+  std::lock_guard<std::mutex> lock(globalMtx);
+  aTransport.setScrambleEnabled(enabled);
+  bTransport.setScrambleEnabled(enabled);
+}
+
+void ScrambledPacketQueue::setWorkerPaused(bool paused) {
+  {
+    std::lock_guard<std::mutex> lock(globalMtx);
+    fWorkerPaused = paused;
+  }
+  cv.notify_all();
+}
+
+void ScrambledPacketQueue::workerLoop() {
+  std::unique_lock<std::mutex> lock(globalMtx);
+  while (gRunning) {
+    cv.wait(lock, [this] {
+      return !gRunning || (!fWorkerPaused && (!aTx.empty() || !bTx.empty()));
+    });
+    if (!gRunning)
+      break;
+    handleCollision();
+  }
+}
+
+void ScrambledPacketQueue::handleCollision() {
+  // On a half-duplex bus, overlapping transmissions XOR together and both
+  // sides see the combined signal. Any trailing bytes from the longer
+  // transmission reach the other side uncorrupted.
+  while (!aTx.empty() && !bTx.empty()) {
+    const uint8_t combined = aTx.front() ^ bTx.front();
+    aTx.pop_front();
+    bTx.pop_front();
+    aRx.push_back(combined);
+    bRx.push_back(combined);
+  }
+  while (!aTx.empty()) {
+    bRx.push_back(aTx.front());
+    aTx.pop_front();
+  }
+  while (!bTx.empty()) {
+    aRx.push_back(bTx.front());
+    bTx.pop_front();
+  }
 }
 
 } // namespace test
